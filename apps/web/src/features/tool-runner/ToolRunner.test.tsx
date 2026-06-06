@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ToolRunner } from './ToolRunner';
+import { ToolRunner, type ToolRunnerTool } from './ToolRunner';
 
 const tool = {
   name: 'Script Builder',
@@ -24,7 +24,7 @@ const tool = {
     result: { type: 'text' },
     async: { enabled: false },
   },
-};
+} satisfies ToolRunnerTool;
 
 describe('ToolRunner', () => {
   it('renders dynamic fields from plugin config', () => {

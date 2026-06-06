@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import type { PublicToolPluginConfig } from '@ai-tools/shared';
 
-interface ToolRunnerTool {
+export interface ToolRunnerTool {
   name: string;
   description: string;
   pluginConfig: PublicToolPluginConfig;
