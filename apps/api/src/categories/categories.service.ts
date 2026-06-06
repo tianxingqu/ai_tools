@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { CatalogDatabase } from '../database/catalog-database';
 
 export interface Category {
   id: string;
@@ -23,38 +24,29 @@ export interface CategoryInput {
 
 @Injectable()
 export class CategoriesService {
-  private categories: Category[] = [];
-  private nextId = 1;
+  constructor(public readonly database = new CatalogDatabase(':memory:')) {}
 
   listPublic() {
-    return this.categories
+    return this.database
+      .listCategories()
       .filter((category) => category.enabled)
       .sort((left, right) => left.sortOrder - right.sortOrder);
   }
 
   listAdmin() {
-    return [...this.categories].sort((left, right) => left.sortOrder - right.sortOrder);
+    return this.database.listCategories().sort((left, right) => left.sortOrder - right.sortOrder);
   }
 
   getById(id: string) {
-    return this.categories.find((category) => category.id === id);
+    return this.database.getCategoryById(id);
   }
 
   create(input: CategoryInput) {
-    if (this.categories.some((category) => category.slug === input.slug)) {
+    if (this.database.getCategoryBySlug(input.slug)) {
       throw new ConflictException('Category slug already exists');
     }
 
-    const now = new Date();
-    const category: Category = {
-      id: String(this.nextId++),
-      ...input,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    this.categories.push(category);
-    return category;
+    return this.database.insertCategory(input);
   }
 
   update(id: string, input: Partial<CategoryInput>) {
@@ -67,12 +59,11 @@ export class CategoriesService {
     if (
       input.slug &&
       input.slug !== category.slug &&
-      this.categories.some((candidate) => candidate.slug === input.slug)
+      this.database.getCategoryBySlug(input.slug)
     ) {
       throw new ConflictException('Category slug already exists');
     }
 
-    Object.assign(category, input, { updatedAt: new Date() });
-    return category;
+    return this.database.updateCategory(id, input);
   }
 }

@@ -48,12 +48,12 @@ export interface ToolInput {
 @Injectable()
 export class ToolsService {
   private tools: Tool[] = [];
-  private nextId = 1;
 
   constructor(private readonly categoriesService: CategoriesService) {}
 
   listPublic() {
-    return this.tools
+    return this.categoriesService.database
+      .listTools()
       .filter((tool) => tool.enabled)
       .sort((left, right) => {
         if (left.featured !== right.featured) {
@@ -69,13 +69,13 @@ export class ToolsService {
   }
 
   listAdmin() {
-    return [...this.tools].sort((left, right) => left.sortOrder - right.sortOrder);
+    return this.categoriesService.database.listTools().sort((left, right) => left.sortOrder - right.sortOrder);
   }
 
   getPublicBySlug(slug: string) {
-    const tool = this.tools.find((candidate) => candidate.slug === slug && candidate.enabled);
+    const tool = this.categoriesService.database.getToolBySlug(slug);
 
-    if (!tool) {
+    if (!tool || !tool.enabled) {
       return undefined;
     }
 
@@ -86,11 +86,12 @@ export class ToolsService {
   }
 
   getEnabledInternalBySlug(slug: string) {
-    return this.tools.find((candidate) => candidate.slug === slug && candidate.enabled);
+    const tool = this.categoriesService.database.getToolBySlug(slug);
+    return tool?.enabled ? tool : undefined;
   }
 
   create(input: ToolInput) {
-    if (this.tools.some((tool) => tool.slug === input.slug)) {
+    if (this.categoriesService.database.getToolBySlug(input.slug)) {
       throw new ConflictException('Tool slug already exists');
     }
 
@@ -98,27 +99,9 @@ export class ToolsService {
       throw new NotFoundException('Category not found');
     }
 
-    const now = new Date();
-    const tool: Tool = {
-      id: String(this.nextId++),
-      name: input.name,
-      slug: input.slug,
-      description: input.description,
-      icon: input.icon,
-      categoryId: input.categoryId,
-      tags: input.tags,
-      featured: input.featured,
-      sortOrder: input.sortOrder,
-      enabled: input.enabled,
-      version: input.version,
-      reviewStatus: input.reviewStatus ?? 'approved',
-      ...(input.publisherId ? { publisherId: input.publisherId } : {}),
+    return this.categoriesService.database.insertTool({
+      ...input,
       pluginConfig: parsePluginConfig(input.pluginConfig),
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    this.tools.push(tool);
-    return tool;
+    });
   }
 }
