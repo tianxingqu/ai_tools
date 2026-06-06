@@ -1,0 +1,23 @@
+{
+  "name": "ai-tools-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify:workspace": "node scripts/verify-workspace.mjs",
+    "test": "pnpm verify:workspace && pnpm --recursive test",
+    "test:api": "pnpm --filter @ai-tools/api test",
+    "test:web": "pnpm --filter @ai-tools/web test",
+    "test:shared": "pnpm --filter @ai-tools/shared test",
+    "dev:api": "pnpm --filter @ai-tools/api dev",
+    "dev:web": "pnpm --filter @ai-tools/web dev",
+    "build": "pnpm --recursive build",
+    "e2e": "pnpm --filter @ai-tools/web e2e"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  },
+  "packageManager": "pnpm@11.5.2"
+}
