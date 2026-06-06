@@ -498,6 +498,51 @@ button {
   width: 42px;
 }
 
+.bookmark-button.saved {
+  border-color: rgba(47, 209, 139, 0.65);
+  background: rgba(47, 209, 139, 0.16);
+}
+
+.bookmark-button.saved::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: auto;
+  border-radius: 50%;
+  background: #2fd18b;
+}
+
+.back-button {
+  margin: 20px 0 0 26px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgba(96, 153, 208, 0.32);
+  border-radius: 8px;
+  color: #78caff;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.utility-view {
+  padding: 26px;
+}
+
+.utility-panel {
+  border: 1px solid rgba(111, 155, 199, 0.22);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 18px;
+}
+
+.utility-panel h2 {
+  margin: 0 0 8px;
+}
+
+.utility-panel p {
+  margin: 0;
+  color: #a7b5c7;
+}
+
 .category-strip {
   display: flex;
   flex-wrap: wrap;
