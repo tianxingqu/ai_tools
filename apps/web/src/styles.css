@@ -373,7 +373,7 @@ button {
 .activity-item p {
   margin: 6px 0 0;
   color: #a7b5c7;
-  line-height: 1.55;
+  line-height: 1.48;
 }
 
 .section-heading a {
@@ -435,6 +435,9 @@ button {
 }
 
 .tool-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 72px;
   height: 72px;
   margin: 24px auto 16px;
@@ -445,9 +448,32 @@ button {
     rgba(21, 88, 163, 0.15);
 }
 
+.tool-icon::before {
+  color: #72c8ff;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.tool-icon.doc::before {
+  content: "▤";
+}
+
+.tool-icon.chat::before {
+  content: "≡";
+}
+
+.tool-icon.image::before {
+  content: "◇";
+}
+
+.tool-icon.video::before {
+  content: "▷";
+}
+
 .tool-card h2 {
   margin: 0 0 6px;
-  font-size: 20px;
+  font-size: 19px;
+  line-height: 1.18;
 }
 
 .tool-category {
@@ -635,6 +661,16 @@ button {
   .tool-grid,
   .table-row {
     grid-template-columns: 1fr;
+  }
+
+  .table-head {
+    display: none;
+  }
+
+  .table-row {
+    align-items: start;
+    gap: 6px;
+    padding: 12px 14px;
   }
 
   .tool-card {
