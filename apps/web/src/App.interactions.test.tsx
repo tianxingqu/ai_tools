@@ -5,34 +5,51 @@ import { describe, expect, it } from 'vitest';
 import { App } from './App';
 
 describe('App interactions', () => {
+  it('switches between Chinese and English interface copy', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: '精选 AI 工具' })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Language'), 'en');
+
+    expect(screen.getByRole('heading', { name: 'Featured AI Tools' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Launch' })).not.toHaveLength(0);
+
+    await user.selectOptions(screen.getByLabelText('Language'), 'zh');
+
+    expect(screen.getByRole('heading', { name: '精选 AI 工具' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: '启动' })).not.toHaveLength(0);
+  });
+
   it('opens the plugin tool runner from a tool card launch button', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     const firstCard = screen.getAllByTestId('tool-card')[0];
-    await user.click(within(firstCard).getByRole('button', { name: 'Launch' }));
+    await user.click(within(firstCard).getByRole('button', { name: '启动' }));
 
-    expect(screen.getByRole('heading', { name: 'Script Builder' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run Tool' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '脚本生成器' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '运行工具' })).toBeInTheDocument();
   });
 
   it('opens the admin workspace from the New button', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole('button', { name: 'New' }));
+    await user.click(screen.getByRole('button', { name: '新建' }));
 
-    expect(screen.getByText('Admin Login')).toBeInTheDocument();
+    expect(screen.getByText('管理员登录')).toBeInTheDocument();
   });
 
   it('changes visible workspace when sidebar nav is clicked', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole('button', { name: 'Executions' }));
+    await user.click(screen.getByRole('button', { name: '执行记录' }));
 
-    expect(screen.getByRole('heading', { name: 'Executions' })).toBeInTheDocument();
-    expect(screen.getByText('Monitor recent tool runs, queued jobs, and execution outcomes.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '执行记录' })).toBeInTheDocument();
+    expect(screen.getByText('监控最近的工具运行、排队任务和执行结果。')).toBeInTheDocument();
   });
 
   it('toggles bookmark state from a tool card', async () => {
@@ -40,8 +57,8 @@ describe('App interactions', () => {
     render(<App />);
 
     const firstCard = screen.getAllByTestId('tool-card')[0];
-    await user.click(within(firstCard).getByRole('button', { name: 'Save Script Builder' }));
+    await user.click(within(firstCard).getByRole('button', { name: '收藏 脚本生成器' }));
 
-    expect(within(firstCard).getByRole('button', { name: 'Saved Script Builder' })).toBeInTheDocument();
+    expect(within(firstCard).getByRole('button', { name: '已收藏 脚本生成器' })).toBeInTheDocument();
   });
 });

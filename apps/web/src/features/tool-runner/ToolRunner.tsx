@@ -8,12 +8,39 @@ export interface ToolRunnerTool {
   pluginConfig: PublicToolPluginConfig;
 }
 
+export interface ToolRunnerCopy {
+  runTool: string;
+  running: string;
+  result: string;
+  emptyResult: string;
+  taskStatusArea: string;
+  taskStatusDescription: string;
+  asyncReady: string;
+  syncHttp: string;
+  selectPlaceholder: string;
+  requiredMessage: (label: string) => string;
+}
+
 interface ToolRunnerProps {
   tool: ToolRunnerTool;
   executeTool: (input: Record<string, string | number>) => Promise<{ type: string; value: unknown }>;
+  copy?: ToolRunnerCopy;
 }
 
-export function ToolRunner({ tool, executeTool }: ToolRunnerProps) {
+const defaultCopy: ToolRunnerCopy = {
+  runTool: 'Run Tool',
+  running: 'Running...',
+  result: 'Result',
+  emptyResult: 'Run the tool to generate a result.',
+  taskStatusArea: 'Task status area',
+  taskStatusDescription: 'Reserved for future image, video, workflow, and batch jobs.',
+  asyncReady: 'Async ready',
+  syncHttp: 'Sync HTTP',
+  selectPlaceholder: 'Select',
+  requiredMessage: (label) => `${label} is required`,
+};
+
+export function ToolRunner({ tool, executeTool, copy = defaultCopy }: ToolRunnerProps) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<{ type: string; value: unknown }>();
@@ -23,7 +50,7 @@ export function ToolRunner({ tool, executeTool }: ToolRunnerProps) {
     const nextErrors = Object.fromEntries(
       tool.pluginConfig.inputs
         .filter((field) => field.required && !values[field.name]?.trim())
-        .map((field) => [field.name, `${field.label} is required`]),
+        .map((field) => [field.name, copy.requiredMessage(field.label)]),
     );
 
     setErrors(nextErrors);
@@ -52,7 +79,7 @@ export function ToolRunner({ tool, executeTool }: ToolRunnerProps) {
           <h1>{tool.name}</h1>
           <p>{tool.description}</p>
         </div>
-        <span className="runner-state">{tool.pluginConfig.async.enabled ? 'Async ready' : 'Sync HTTP'}</span>
+        <span className="runner-state">{tool.pluginConfig.async.enabled ? copy.asyncReady : copy.syncHttp}</span>
       </div>
 
       <div className="runner-grid">
@@ -73,7 +100,7 @@ export function ToolRunner({ tool, executeTool }: ToolRunnerProps) {
                   value={values[field.name] ?? ''}
                   onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}
                 >
-                  <option value="">Select</option>
+                  <option value="">{copy.selectPlaceholder}</option>
                   {field.options?.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
@@ -94,16 +121,16 @@ export function ToolRunner({ tool, executeTool }: ToolRunnerProps) {
           ))}
 
           <button className="primary-button run-button" disabled={running} onClick={runTool} type="button">
-            {running ? 'Running...' : 'Run Tool'}
+            {running ? copy.running : copy.runTool}
           </button>
         </form>
 
         <aside className="result-panel">
-          <h2>Result</h2>
-          {result ? <pre>{String(result.value)}</pre> : <p>Run the tool to generate a result.</p>}
+          <h2>{copy.result}</h2>
+          {result ? <pre>{String(result.value)}</pre> : <p>{copy.emptyResult}</p>}
           <div className="task-reservation">
-            <span>Task status area</span>
-            <p>Reserved for future image, video, workflow, and batch jobs.</p>
+            <span>{copy.taskStatusArea}</span>
+            <p>{copy.taskStatusDescription}</p>
           </div>
         </aside>
       </div>

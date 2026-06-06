@@ -21,7 +21,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -119,7 +120,7 @@ button {
   top: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: 42px minmax(220px, 1fr) auto;
+  grid-template-columns: 42px minmax(220px, 1fr) auto auto;
   gap: 16px;
   align-items: center;
   padding: 20px 26px;
@@ -334,6 +335,29 @@ button {
   outline: 0;
   color: #e7edf7;
   background: transparent;
+}
+
+.language-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(96, 153, 208, 0.25);
+  border-radius: 8px;
+  color: #9fb1c6;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.language-control select {
+  border: 0;
+  outline: 0;
+  color: #e7edf7;
+  background: transparent;
+}
+
+.language-control option {
+  color: #071018;
 }
 
 .primary-button {
@@ -695,6 +719,7 @@ button {
   }
 
   .primary-button,
+  .language-control,
   .activity-panel {
     display: none;
   }
