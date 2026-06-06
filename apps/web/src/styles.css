@@ -235,6 +235,73 @@ button {
   color: #78caff;
 }
 
+.admin-login,
+.admin-panel {
+  padding: 26px;
+}
+
+.admin-login {
+  display: grid;
+  gap: 14px;
+  max-width: 420px;
+  margin: 8vh auto;
+  border: 1px solid rgba(111, 155, 199, 0.22);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.admin-login h1 {
+  margin: 0;
+}
+
+.admin-login label,
+.admin-card label {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-login input,
+.admin-card input {
+  min-height: 42px;
+  border: 1px solid rgba(96, 153, 208, 0.32);
+  border-radius: 8px;
+  color: #e7edf7;
+  background: rgba(2, 8, 14, 0.55);
+  padding: 10px 12px;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.admin-card {
+  display: grid;
+  gap: 14px;
+  border: 1px solid rgba(111, 155, 199, 0.22);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 18px;
+}
+
+.admin-card h2 {
+  margin: 0;
+}
+
+.admin-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-list span {
+  padding: 6px 10px;
+  border: 1px solid rgba(33, 151, 255, 0.5);
+  border-radius: 8px;
+  color: #78caff;
+}
+
 .icon-button {
   display: grid;
   place-items: center;
