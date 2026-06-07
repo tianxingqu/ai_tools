@@ -36,7 +36,10 @@ def build_job(payload: Dict[str, Any]) -> Dict[str, Any]:
         "concurrency": payload["concurrency"],
         "frameIntervalSeconds": payload["frameIntervalSeconds"],
         "concatSegments": bool(payload.get("concatSegments", False)),
+        "stage": "queued",
         "progress": 0,
+        "completedUnits": 0,
+        "totalUnits": 0,
         "message": "Job queued",
     }
 

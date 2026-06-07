@@ -31,6 +31,25 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+const stageLabels = {
+  queued: "排队中",
+  probing: "读取视频时长",
+  splitting_frames: "切割与抽帧",
+  merging: "合并视频",
+  reporting: "写报告",
+  completed: "已完成",
+  failed: "失败",
+  cancelled: "已取消",
+};
+
+function progressPercent(job) {
+  const value = Number(job.progress ?? 0);
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
 async function loadHealth() {
   try {
     const response = await fetch("/api/health");
@@ -54,6 +73,10 @@ function renderJobs(items) {
     .map((job) => {
       const status = job.status || "unknown";
       const safeStatus = escapeHtml(status);
+      const stage = job.stage || status;
+      const percent = progressPercent(job);
+      const completedUnits = job.completedUnits ?? 0;
+      const totalUnits = job.totalUnits ?? 0;
       const canCancel = status === "queued" || status === "running";
       return `
         <article class="job">
@@ -67,8 +90,15 @@ function renderJobs(items) {
             <span>切割：${escapeHtml(job.segmentCount || "-")} 段，并发：${escapeHtml(
         job.concurrency || "-"
       )}，抽帧：${escapeHtml(job.frameIntervalSeconds || "-")} 秒</span>
+            <span>阶段：${escapeHtml(stageLabels[stage] || stage)} · ${escapeHtml(completedUnits)} / ${escapeHtml(
+        totalUnits
+      )} 单元</span>
             <span>${escapeHtml(job.message)}</span>
           </div>
+          <div class="progress" aria-label="任务进度 ${percent}%">
+            <div class="progress-bar" style="width: ${percent}%"></div>
+          </div>
+          <div class="progress-text">${percent}%</div>
           ${canCancel ? `<button class="danger" data-cancel="${escapeHtml(job.id)}">取消任务</button>` : ""}
         </article>
       `;

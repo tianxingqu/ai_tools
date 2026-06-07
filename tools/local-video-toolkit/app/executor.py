@@ -96,6 +96,12 @@ def update_job(store: JobStore, job_id: str, **fields: Any) -> Dict[str, Any]:
     return store.upsert({"id": job_id, "updatedAt": utc_now(), **fields})
 
 
+def progress_for(completed_units: int, total_units: int) -> int:
+    if total_units <= 0:
+        return 0
+    return min(99, int((completed_units / total_units) * 100))
+
+
 def run_video_job(
     job: Dict[str, Any],
     store: JobStore,
@@ -117,10 +123,19 @@ def run_video_job(
         output_dir.mkdir(parents=True, exist_ok=True)
         segments_dir.mkdir(parents=True, exist_ok=True)
         frames_dir.mkdir(parents=True, exist_ok=True)
+        update_job(store, job_id, status="running", stage="probing", progress=1, message="Reading video duration")
         duration = duration_probe(source)
         segments = calculate_segments(duration, int(job["segmentCount"]))
         total_units = len(segments) * 2 + (1 if job.get("concatSegments") else 0)
-        update_job(store, job_id, status="running", progress=1, message="Processing video locally")
+        update_job(
+            store,
+            job_id,
+            stage="splitting_frames",
+            completedUnits=0,
+            totalUnits=total_units,
+            progress=1,
+            message=f"Processing 0/{total_units} units",
+        )
 
         def process_segment(segment) -> Path:
             if is_cancelled(store, job_id):
@@ -138,7 +153,15 @@ def run_video_job(
                     raise RuntimeError("Job cancelled")
                 segment_paths.append(future.result())
                 completed_units += 2
-                update_job(store, job_id, progress=int((completed_units / total_units) * 100))
+                update_job(
+                    store,
+                    job_id,
+                    stage="splitting_frames",
+                    completedUnits=completed_units,
+                    totalUnits=total_units,
+                    progress=progress_for(completed_units, total_units),
+                    message=f"Processing {completed_units}/{total_units} units",
+                )
 
         outputs = [
             {"kind": "segments_dir", "path": str(segments_dir)},
@@ -148,15 +171,36 @@ def run_video_job(
         if job.get("concatSegments"):
             segment_paths = sorted(segment_paths)
             write_concat_manifest(concat_file, segment_paths)
+            update_job(
+                store,
+                job_id,
+                stage="merging",
+                completedUnits=completed_units,
+                totalUnits=total_units,
+                progress=progress_for(completed_units, total_units),
+                message="Merging segments",
+            )
             command_runner(build_concat_command(concat_file, merged_output), job_id, registry)
             completed_units += 1
             outputs.append({"kind": "merged_video", "path": str(merged_output)})
 
+        update_job(
+            store,
+            job_id,
+            stage="reporting",
+            completedUnits=completed_units,
+            totalUnits=total_units,
+            progress=progress_for(completed_units, total_units),
+            message="Writing reports",
+        )
         report_job = update_job(
             store,
             job_id,
             status="completed",
+            stage="completed",
             progress=100,
+            completedUnits=total_units,
+            totalUnits=total_units,
             message="Completed",
             outputs=outputs,
         )
@@ -172,6 +216,6 @@ def run_video_job(
         )
     except Exception as error:
         if is_cancelled(store, job_id):
-            update_job(store, job_id, status="cancelled", message="Cancelled", progress=0)
+            update_job(store, job_id, status="cancelled", stage="cancelled", message="Cancelled")
         else:
-            update_job(store, job_id, status="failed", message=str(error))
+            update_job(store, job_id, status="failed", stage="failed", message=str(error))
