@@ -28,6 +28,7 @@ export interface ExecutionResult {
 
 type Fetcher = typeof fetch;
 export const FETCH_CLIENT = 'FETCH_CLIENT';
+type HostedExecutableTool = Tool & { pluginConfig: NonNullable<Tool['pluginConfig']> };
 
 @Injectable()
 export class ExecutionsService {
@@ -52,12 +53,25 @@ export class ExecutionsService {
       throw new NotFoundException('Tool not found');
     }
 
-    validateInput(tool, input);
+    if (tool.executionMode === 'local') {
+      throw new BadRequestException('Tool runs locally. Open the local package instructions instead.');
+    }
+
+    if (tool.executionMode === 'hybrid' && !tool.pluginConfig) {
+      throw new BadRequestException('Hosted demo is unavailable for this hybrid tool.');
+    }
+
+    if (!tool.pluginConfig) {
+      throw new BadRequestException('Tool is not configured for hosted execution.');
+    }
+
+    const hostedTool = tool as HostedExecutableTool;
+    validateInput(hostedTool, input);
 
     const startedAt = Date.now();
 
     try {
-      const response = await this.callTool(tool, input);
+      const response = await this.callTool(hostedTool, input);
 
       if (!response.ok) {
         const errorText = await safeText(response);
@@ -66,19 +80,19 @@ export class ExecutionsService {
 
       const data = await response.json();
       const result = {
-        type: tool.pluginConfig.result.type,
-        value: readPath(data, tool.pluginConfig.result.path),
+        type: hostedTool.pluginConfig.result.type,
+        value: readPath(data, hostedTool.pluginConfig.result.path),
       };
 
-      this.writeLog(tool, input, 'success', startedAt);
+      this.writeLog(hostedTool, input, 'success', startedAt);
       return result;
     } catch (error) {
-      this.writeLog(tool, input, 'failed', startedAt, error instanceof Error ? error.message : String(error));
+      this.writeLog(hostedTool, input, 'failed', startedAt, error instanceof Error ? error.message : String(error));
       throw new InternalServerErrorException('Tool execution failed');
     }
   }
 
-  private async callTool(tool: Tool, input: Record<string, unknown>) {
+  private async callTool(tool: HostedExecutableTool, input: Record<string, unknown>) {
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
@@ -119,7 +133,7 @@ export class ExecutionsService {
   }
 }
 
-function validateInput(tool: Tool, input: Record<string, unknown>) {
+function validateInput(tool: HostedExecutableTool, input: Record<string, unknown>) {
   for (const field of tool.pluginConfig.inputs) {
     if (!field.required) {
       continue;
@@ -132,7 +146,7 @@ function validateInput(tool: Tool, input: Record<string, unknown>) {
   }
 }
 
-function mapBody(tool: Tool, input: Record<string, unknown>) {
+function mapBody(tool: HostedExecutableTool, input: Record<string, unknown>) {
   const mapping = tool.pluginConfig.execution.bodyMapping;
 
   if (!mapping) {

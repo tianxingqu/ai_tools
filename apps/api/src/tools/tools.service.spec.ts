@@ -151,4 +151,62 @@ describe('ToolsService', () => {
 
     expect(tools.getPublicBySlug('disabled-tool')).toBeUndefined();
   });
+
+  it('creates a local tool without HTTP execution config and exposes distribution metadata', () => {
+    tools.create({
+      name: 'Local Video Toolkit',
+      slug: 'local-video-toolkit',
+      description: 'Local video splitting and frame extraction',
+      icon: 'video',
+      categoryId,
+      tags: ['video', 'local'],
+      featured: true,
+      sortOrder: 1,
+      enabled: true,
+      version: '0.1.0',
+      executionMode: 'local',
+      distributionConfig: {
+        type: 'local-package',
+        packagePath: 'tools/local-video-toolkit',
+        startCommand: 'tools/local-video-toolkit/start.bat',
+        expectedLocalUrl: 'http://127.0.0.1:7860',
+      },
+    });
+
+    const detail = tools.getPublicBySlug('local-video-toolkit');
+
+    expect(detail?.executionMode).toBe('local');
+    expect(detail?.pluginConfig).toBeUndefined();
+    expect(detail?.distributionConfig?.packagePath).toBe('tools/local-video-toolkit');
+  });
+
+  it('creates a hybrid tool with disabled hosted demo metadata', () => {
+    tools.create({
+      name: 'Hybrid Video Toolkit',
+      slug: 'hybrid-video-toolkit',
+      description: 'Hybrid local video utility',
+      icon: 'video',
+      categoryId,
+      tags: ['video', 'hybrid'],
+      featured: true,
+      sortOrder: 1,
+      enabled: true,
+      version: '0.1.0',
+      executionMode: 'hybrid',
+      demoConfig: {
+        enabled: false,
+        limitations: ['Run real videos locally'],
+      },
+      distributionConfig: {
+        type: 'local-package',
+        packagePath: 'tools/local-video-toolkit',
+      },
+    });
+
+    const detail = tools.getPublicBySlug('hybrid-video-toolkit');
+
+    expect(detail?.executionMode).toBe('hybrid');
+    expect(detail?.demoConfig?.enabled).toBe(false);
+    expect(detail?.distributionConfig?.type).toBe('local-package');
+  });
 });

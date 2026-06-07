@@ -158,4 +158,54 @@ describe('ExecutionsService', () => {
     );
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  it('does not execute local-only tools remotely', async () => {
+    tools.create({
+      name: 'Local Video Toolkit',
+      slug: 'local-video-toolkit',
+      description: 'Local video utility',
+      icon: 'video',
+      categoryId,
+      tags: ['video'],
+      featured: true,
+      sortOrder: 1,
+      enabled: true,
+      version: '0.1.0',
+      executionMode: 'local',
+      distributionConfig: {
+        type: 'local-package',
+        packagePath: 'tools/local-video-toolkit',
+      },
+    });
+
+    await expect(service.execute('local-video-toolkit', {})).rejects.toThrow('Tool runs locally');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('does not execute hybrid tools when hosted demo config is unavailable', async () => {
+    tools.create({
+      name: 'Hybrid Video Toolkit',
+      slug: 'hybrid-video-toolkit',
+      description: 'Hybrid video utility',
+      icon: 'video',
+      categoryId,
+      tags: ['video'],
+      featured: true,
+      sortOrder: 1,
+      enabled: true,
+      version: '0.1.0',
+      executionMode: 'hybrid',
+      demoConfig: {
+        enabled: false,
+        limitations: ['Run real videos locally'],
+      },
+      distributionConfig: {
+        type: 'local-package',
+        packagePath: 'tools/local-video-toolkit',
+      },
+    });
+
+    await expect(service.execute('hybrid-video-toolkit', {})).rejects.toThrow('Hosted demo is unavailable');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });

@@ -24,8 +24,10 @@ describe('public portal', () => {
     await user.click(screen.getByRole('button', { name: '视频' }));
 
     const cards = screen.getAllByTestId('tool-card');
-    expect(cards).toHaveLength(1);
+    expect(cards).toHaveLength(2);
     expect(within(cards[0]).getByText('视频策划器')).toBeInTheDocument();
+    expect(within(cards[1]).getByText('本地视频切割与抽帧工具')).toBeInTheDocument();
+    expect(within(cards[1]).getByText('Hybrid')).toBeInTheDocument();
     expect(within(cards[0]).queryByText('提示词优化器')).not.toBeInTheDocument();
   });
 

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import type { PublicToolPluginConfig } from '@ai-tools/shared';
+import type { ExecutionMode, PublicToolPluginConfig, ToolDemoConfig, ToolDistributionConfig } from '@ai-tools/shared';
 
 import { AdminPanel } from './features/admin/AdminPanel';
 import { ToolRunner } from './features/tool-runner/ToolRunner';
@@ -26,7 +26,10 @@ interface ToolDefinition {
   categoryKey: Exclude<CategoryKey, 'all'>;
   featured: boolean;
   active: boolean;
-  pluginConfig: PublicToolPluginConfig;
+  executionMode?: ExecutionMode;
+  pluginConfig?: PublicToolPluginConfig;
+  demoConfig?: ToolDemoConfig;
+  distributionConfig?: ToolDistributionConfig;
   copy: Record<Language, { name: string; description: string }>;
 }
 
@@ -39,7 +42,10 @@ interface ToolCardData {
   icon: string;
   featured: boolean;
   active: boolean;
-  pluginConfig: PublicToolPluginConfig;
+  executionMode: ExecutionMode;
+  pluginConfig?: PublicToolPluginConfig;
+  demoConfig?: ToolDemoConfig;
+  distributionConfig?: ToolDistributionConfig;
 }
 
 const basePluginConfig: PublicToolPluginConfig = {
@@ -175,6 +181,38 @@ const toolDefinitions: ToolDefinition[] = [
       },
     },
   },
+  {
+    key: 'local-video-toolkit',
+    categoryKey: 'video',
+    icon: 'video',
+    featured: true,
+    active: true,
+    executionMode: 'hybrid',
+    demoConfig: {
+      enabled: false,
+      description: '当前版本优先支持本地真实视频处理；平台演示后续使用小样例视频实现。',
+      limitations: ['真实视频处理在本机运行', '需要本地安装 FFmpeg/FFprobe'],
+    },
+    distributionConfig: {
+      type: 'local-package',
+      packagePath: 'tools/local-video-toolkit',
+      readmePath: 'tools/local-video-toolkit/README.md',
+      startCommand: 'tools/local-video-toolkit/start.bat',
+      expectedLocalUrl: 'http://127.0.0.1:7860',
+      requirements: ['Python 3.9+', 'FFmpeg', 'FFprobe'],
+      supportedPlatforms: ['Windows'],
+    },
+    copy: {
+      zh: {
+        name: '本地视频切割与抽帧工具',
+        description: '本地运行的视频切割、并发抽帧和可选合并工具，适合长直播录屏和课程录屏拆分。',
+      },
+      en: {
+        name: 'Local Video Toolkit',
+        description: 'Split long recordings, extract frames in parallel, and optionally merge video segments locally.',
+      },
+    },
+  },
 ];
 
 const categoryKeys: CategoryKey[] = ['all', 'content', 'productivity', 'media', 'video'];
@@ -222,6 +260,11 @@ const copy = {
       viewAll: '查看全部工具',
       featured: '精选',
       active: '启用',
+      runtime: {
+        hosted: 'Hosted',
+        local: 'Local',
+        hybrid: 'Hybrid',
+      } satisfies Record<ExecutionMode, string>,
       launch: '启动',
       save: '收藏',
       saved: '已收藏',
@@ -277,6 +320,14 @@ const copy = {
       taskStatusDescription: '为未来的图像、视频、工作流和批量任务预留。',
       asyncReady: '异步就绪',
       syncHttp: '同步 HTTP',
+      localMode: '本地运行',
+      packagePath: '工具包路径',
+      startCommand: '启动命令',
+      expectedLocalUrl: '本地地址',
+      requirements: '运行依赖',
+      readmePath: '说明文档',
+      openLocalTool: '打开本地工具',
+      hostedDemoUnavailable: '平台演示暂未启用，真实视频处理请在本机运行。',
       selectPlaceholder: '请选择',
       requiredMessage: (label: string) => `${label}为必填项`,
       completedMessage: (toolName: string, input: Record<string, string | number>) =>
@@ -315,6 +366,11 @@ const copy = {
       viewAll: 'View all tools',
       featured: 'Featured',
       active: 'Active',
+      runtime: {
+        hosted: 'Hosted',
+        local: 'Local',
+        hybrid: 'Hybrid',
+      } satisfies Record<ExecutionMode, string>,
       launch: 'Launch',
       save: 'Save',
       saved: 'Saved',
@@ -370,6 +426,14 @@ const copy = {
       taskStatusDescription: 'Reserved for future image, video, workflow, and batch jobs.',
       asyncReady: 'Async ready',
       syncHttp: 'Sync HTTP',
+      localMode: 'Local run',
+      packagePath: 'Package path',
+      startCommand: 'Start command',
+      expectedLocalUrl: 'Local URL',
+      requirements: 'Requirements',
+      readmePath: 'README',
+      openLocalTool: 'Open local tool',
+      hostedDemoUnavailable: 'Hosted demo is not enabled yet. Run real video jobs locally.',
       selectPlaceholder: 'Select',
       requiredMessage: (label: string) => `${label} is required`,
       completedMessage: (toolName: string, input: Record<string, string | number>) =>
@@ -398,7 +462,10 @@ export function App() {
         icon: tool.icon,
         featured: tool.featured,
         active: tool.active,
-        pluginConfig: language === 'zh' ? tool.pluginConfig : englishPluginConfig,
+        executionMode: tool.executionMode ?? 'hosted',
+        pluginConfig: tool.pluginConfig ? (language === 'zh' ? tool.pluginConfig : englishPluginConfig) : undefined,
+        demoConfig: tool.demoConfig,
+        distributionConfig: tool.distributionConfig,
       })),
     [language, t.categories],
   );
@@ -502,18 +569,22 @@ export function App() {
             <button className="back-button" onClick={() => setView('Workspace')}>
               {t.runner.back}
             </button>
-            <ToolRunner
-              copy={t.runner}
-              executeTool={async (input) => ({
-                type: 'text',
-                value: t.runner.completedMessage(selectedTool.name, input),
-              })}
-              tool={{
-                name: selectedTool.name,
-                description: selectedTool.description,
-                pluginConfig: selectedTool.pluginConfig,
-              }}
-            />
+            {selectedTool.pluginConfig && selectedTool.executionMode === 'hosted' ? (
+              <ToolRunner
+                copy={t.runner}
+                executeTool={async (input) => ({
+                  type: 'text',
+                  value: t.runner.completedMessage(selectedTool.name, input),
+                })}
+                tool={{
+                  name: selectedTool.name,
+                  description: selectedTool.description,
+                  pluginConfig: selectedTool.pluginConfig,
+                }}
+              />
+            ) : (
+              <LocalToolDetail copy={t.runner} tool={selectedTool} />
+            )}
           </div>
         ) : null}
 
@@ -578,6 +649,7 @@ function WorkspaceView({
               <article className="tool-card" data-testid="tool-card" key={tool.key}>
                 <div className="card-meta">
                   {tool.featured ? <span className="state-chip">{t.workspace.featured}</span> : <span />}
+                  <span className={`runtime-chip ${tool.executionMode}`}>{t.workspace.runtime[tool.executionMode]}</span>
                   <span className="active-state">{t.workspace.active}</span>
                 </div>
                 <div className={`tool-icon ${tool.icon}`} aria-hidden="true" />
@@ -670,6 +742,74 @@ function WorkspaceView({
           ))}
         </section>
       </aside>
+    </section>
+  );
+}
+
+function LocalToolDetail({ tool, copy: runnerCopy }: { tool: ToolCardData; copy: (typeof copy)[Language]['runner'] }) {
+  const distribution = tool.distributionConfig;
+  const requirements = distribution?.requirements ?? [];
+
+  return (
+    <section className="runner-panel local-tool-panel">
+      <div className="runner-header">
+        <div>
+          <h1>{tool.name}</h1>
+          <p>{tool.description}</p>
+        </div>
+        <span className={`runner-state ${tool.executionMode}`}>{runnerCopy.localMode}</span>
+      </div>
+
+      <div className="local-tool-grid">
+        <section className="local-setup">
+          <h2>{runnerCopy.localMode}</h2>
+          {tool.demoConfig?.enabled === false ? <p>{runnerCopy.hostedDemoUnavailable}</p> : null}
+          <dl>
+            {distribution?.packagePath ? (
+              <>
+                <dt>{runnerCopy.packagePath}</dt>
+                <dd>{distribution.packagePath}</dd>
+              </>
+            ) : null}
+            {distribution?.startCommand ? (
+              <>
+                <dt>{runnerCopy.startCommand}</dt>
+                <dd>{distribution.startCommand}</dd>
+              </>
+            ) : null}
+            {distribution?.expectedLocalUrl ? (
+              <>
+                <dt>{runnerCopy.expectedLocalUrl}</dt>
+                <dd>{distribution.expectedLocalUrl}</dd>
+              </>
+            ) : null}
+            {distribution?.readmePath ? (
+              <>
+                <dt>{runnerCopy.readmePath}</dt>
+                <dd>{distribution.readmePath}</dd>
+              </>
+            ) : null}
+          </dl>
+          {distribution?.expectedLocalUrl ? (
+            <a className="primary-button local-link" href={distribution.expectedLocalUrl} rel="noreferrer" target="_blank">
+              {runnerCopy.openLocalTool}
+            </a>
+          ) : null}
+        </section>
+
+        <aside className="local-requirements">
+          <h2>{runnerCopy.requirements}</h2>
+          {requirements.length > 0 ? (
+            <ul>
+              {requirements.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          ) : (
+            <p>{runnerCopy.hostedDemoUnavailable}</p>
+          )}
+        </aside>
+      </div>
     </section>
   );
 }

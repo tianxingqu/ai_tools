@@ -1,8 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
 import {
-  parsePluginConfig,
-  toPublicPluginConfig,
+  parseToolRuntimeConfig,
+  toPublicToolRuntimeConfig,
+  type ExecutionMode,
+  type ToolDemoConfig,
+  type ToolDistributionConfig,
   type ToolPluginConfig,
 } from '@ai-tools/shared';
 
@@ -24,7 +27,10 @@ export interface Tool {
   version: string;
   reviewStatus: ReviewStatus;
   publisherId?: string;
-  pluginConfig: ToolPluginConfig;
+  executionMode: ExecutionMode;
+  pluginConfig?: ToolPluginConfig;
+  demoConfig?: ToolDemoConfig;
+  distributionConfig?: ToolDistributionConfig;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -42,7 +48,10 @@ export interface ToolInput {
   version: string;
   reviewStatus?: ReviewStatus;
   publisherId?: string;
-  pluginConfig: unknown;
+  executionMode?: ExecutionMode;
+  pluginConfig?: unknown;
+  demoConfig?: unknown;
+  distributionConfig?: unknown;
 }
 
 @Injectable()
@@ -64,7 +73,7 @@ export class ToolsService {
       })
       .map((tool) => ({
         ...tool,
-        pluginConfig: toPublicPluginConfig(tool.pluginConfig),
+        ...toPublicToolRuntimeConfig(tool),
       }));
   }
 
@@ -81,7 +90,7 @@ export class ToolsService {
 
     return {
       ...tool,
-      pluginConfig: toPublicPluginConfig(tool.pluginConfig),
+      ...toPublicToolRuntimeConfig(tool),
     };
   }
 
@@ -99,9 +108,16 @@ export class ToolsService {
       throw new NotFoundException('Category not found');
     }
 
+    const runtime = parseToolRuntimeConfig({
+      executionMode: input.executionMode ?? 'hosted',
+      pluginConfig: input.pluginConfig,
+      demoConfig: input.demoConfig,
+      distributionConfig: input.distributionConfig,
+    });
+
     return this.categoriesService.database.insertTool({
       ...input,
-      pluginConfig: parsePluginConfig(input.pluginConfig),
+      ...runtime,
     });
   }
 }

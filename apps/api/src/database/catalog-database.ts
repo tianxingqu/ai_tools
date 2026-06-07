@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import type { Category, CategoryInput } from '../categories/categories.service';
 import type { Tool, ToolInput } from '../tools/tools.service';
-import { parsePluginConfig } from '@ai-tools/shared';
+import { parseToolRuntimeConfig } from '@ai-tools/shared';
 
 export class CatalogDatabase {
   private readonly database: DatabaseSync;
@@ -42,12 +42,31 @@ export class CatalogDatabase {
         version TEXT NOT NULL,
         reviewStatus TEXT NOT NULL,
         publisherId TEXT,
-        pluginConfig TEXT NOT NULL,
+        executionMode TEXT NOT NULL DEFAULT 'hosted',
+        pluginConfig TEXT,
+        demoConfig TEXT,
+        distributionConfig TEXT,
         createdAt TEXT NOT NULL,
         updatedAt TEXT NOT NULL,
         FOREIGN KEY(categoryId) REFERENCES categories(id)
       );
     `);
+    this.ensureToolRuntimeColumns();
+  }
+
+  private ensureToolRuntimeColumns() {
+    const columns = this.database.prepare('PRAGMA table_info(tools)').all() as Array<{ name: string }>;
+    const columnNames = new Set(columns.map((column) => column.name));
+
+    if (!columnNames.has('executionMode')) {
+      this.database.exec("ALTER TABLE tools ADD COLUMN executionMode TEXT NOT NULL DEFAULT 'hosted'");
+    }
+    if (!columnNames.has('demoConfig')) {
+      this.database.exec('ALTER TABLE tools ADD COLUMN demoConfig TEXT');
+    }
+    if (!columnNames.has('distributionConfig')) {
+      this.database.exec('ALTER TABLE tools ADD COLUMN distributionConfig TEXT');
+    }
   }
 
   listCategories(): Category[] {
@@ -137,6 +156,12 @@ export class CatalogDatabase {
 
   insertTool(input: ToolInput): Tool {
     const now = new Date();
+    const runtime = parseToolRuntimeConfig({
+      executionMode: input.executionMode ?? 'hosted',
+      pluginConfig: input.pluginConfig,
+      demoConfig: input.demoConfig,
+      distributionConfig: input.distributionConfig,
+    });
     const tool: Tool = {
       id: crypto.randomUUID(),
       name: input.name,
@@ -151,7 +176,7 @@ export class CatalogDatabase {
       version: input.version,
       reviewStatus: input.reviewStatus ?? 'approved',
       ...(input.publisherId ? { publisherId: input.publisherId } : {}),
-      pluginConfig: parsePluginConfig(input.pluginConfig),
+      ...runtime,
       createdAt: now,
       updatedAt: now,
     };
@@ -160,9 +185,9 @@ export class CatalogDatabase {
       .prepare(
         `INSERT INTO tools (
           id, name, slug, description, icon, categoryId, tags, featured, sortOrder, enabled,
-          version, reviewStatus, publisherId, pluginConfig, createdAt, updatedAt
+          version, reviewStatus, publisherId, executionMode, pluginConfig, demoConfig, distributionConfig, createdAt, updatedAt
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         tool.id,
@@ -178,7 +203,10 @@ export class CatalogDatabase {
         tool.version,
         tool.reviewStatus,
         tool.publisherId ?? null,
-        JSON.stringify(tool.pluginConfig),
+        tool.executionMode,
+        tool.pluginConfig ? JSON.stringify(tool.pluginConfig) : null,
+        tool.demoConfig ? JSON.stringify(tool.demoConfig) : null,
+        tool.distributionConfig ? JSON.stringify(tool.distributionConfig) : null,
         tool.createdAt.toISOString(),
         tool.updatedAt.toISOString(),
       );
@@ -213,7 +241,10 @@ interface ToolRow {
   version: string;
   reviewStatus: Tool['reviewStatus'];
   publisherId: string | null;
-  pluginConfig: string;
+  executionMode: Tool['executionMode'];
+  pluginConfig: string | null;
+  demoConfig: string | null;
+  distributionConfig: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -228,6 +259,13 @@ function mapCategory(row: CategoryRow): Category {
 }
 
 function mapTool(row: ToolRow): Tool {
+  const runtime = parseToolRuntimeConfig({
+    executionMode: row.executionMode ?? 'hosted',
+    ...(row.pluginConfig ? { pluginConfig: JSON.parse(row.pluginConfig) } : {}),
+    ...(row.demoConfig ? { demoConfig: JSON.parse(row.demoConfig) } : {}),
+    ...(row.distributionConfig ? { distributionConfig: JSON.parse(row.distributionConfig) } : {}),
+  });
+
   return {
     id: row.id,
     name: row.name,
@@ -242,7 +280,7 @@ function mapTool(row: ToolRow): Tool {
     featured: row.featured === 1,
     enabled: row.enabled === 1,
     ...(row.publisherId ? { publisherId: row.publisherId } : {}),
-    pluginConfig: parsePluginConfig(JSON.parse(row.pluginConfig)),
+    ...runtime,
     createdAt: new Date(row.createdAt),
     updatedAt: new Date(row.updatedAt),
   };

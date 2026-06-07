@@ -61,4 +61,21 @@ describe('App interactions', () => {
 
     expect(within(firstCard).getByRole('button', { name: '已收藏 脚本生成器' })).toBeInTheDocument();
   });
+
+  it('opens Local Video Toolkit as a hybrid local package detail', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: '视频' }));
+    const localVideoCard = screen.getByText('本地视频切割与抽帧工具').closest('[data-testid="tool-card"]');
+    expect(localVideoCard).not.toBeNull();
+
+    await user.click(within(localVideoCard as HTMLElement).getByRole('button', { name: '启动' }));
+
+    expect(screen.getByRole('heading', { name: '本地视频切割与抽帧工具' })).toBeInTheDocument();
+    expect(screen.getAllByText('本地运行')).not.toHaveLength(0);
+    expect(screen.getByText('tools/local-video-toolkit/start.bat')).toBeInTheDocument();
+    expect(screen.getByText('http://127.0.0.1:7860')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '运行工具' })).not.toBeInTheDocument();
+  });
 });
