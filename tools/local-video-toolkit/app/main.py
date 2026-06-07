@@ -1,0 +1,107 @@
+import os
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, Optional
+from uuid import uuid4
+
+from fastapi import Body, FastAPI, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.job_store import JobStore
+from app.schemas import JobRequest, validate_job_request
+
+
+DEFAULT_STORE_PATH = Path(".local-video-toolkit") / "jobs.json"
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def build_job(payload: Dict[str, Any]) -> Dict[str, Any]:
+    now = utc_now()
+    return {
+        "id": f"job_{uuid4().hex[:12]}",
+        "status": "queued",
+        "createdAt": now,
+        "updatedAt": now,
+        "inputPath": payload["inputPath"],
+        "outputDir": payload["outputDir"],
+        "segmentCount": payload["segmentCount"],
+        "concurrency": payload["concurrency"],
+        "frameIntervalSeconds": payload["frameIntervalSeconds"],
+        "concatSegments": bool(payload.get("concatSegments", False)),
+        "progress": 0,
+        "message": "Job queued. Execution worker is pending.",
+    }
+
+
+def parse_job_request(payload: Dict[str, Any]) -> JobRequest:
+    try:
+        return JobRequest(**payload)
+    except TypeError as error:
+        raise ValueError(str(error)) from error
+
+
+def create_app(job_store_path: Optional[Path] = None) -> FastAPI:
+    app = FastAPI(title="Local Video Toolkit", version="0.1.0")
+    store = JobStore(job_store_path or DEFAULT_STORE_PATH)
+
+    if STATIC_DIR.exists():
+        app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/api/health")
+    def health() -> Dict[str, Any]:
+        return {
+            "status": "ok",
+            "ffmpeg": shutil.which("ffmpeg") is not None,
+            "ffprobe": shutil.which("ffprobe") is not None,
+        }
+
+    @app.get("/api/jobs")
+    def list_jobs() -> Dict[str, Any]:
+        return {"items": store.list_recent()}
+
+    @app.get("/api/jobs/{job_id}")
+    def get_job(job_id: str) -> Dict[str, Any]:
+        job = store.get(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return job
+
+    @app.post("/api/jobs", status_code=202)
+    def create_job(payload: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+        try:
+            request = parse_job_request(payload)
+            validate_job_request(request, cpu_count=os.cpu_count() or 1)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
+        job = store.upsert(build_job(payload))
+        return job
+
+    @app.post("/api/jobs/{job_id}/cancel")
+    def cancel_job(job_id: str) -> Dict[str, Any]:
+        job = store.cancel(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return job
+
+    @app.post("/api/files/pick")
+    def pick_file() -> Dict[str, str]:
+        raise HTTPException(status_code=503, detail="File picker is not available yet")
+
+    @app.get("/")
+    def index() -> HTMLResponse:
+        index_path = STATIC_DIR / "index.html"
+        if index_path.exists():
+            return FileResponse(index_path)
+        return HTMLResponse("<h1>Local Video Toolkit</h1><p>Static UI is not built yet.</p>")
+
+    return app
+
+
+app = create_app()

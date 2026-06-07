@@ -1,7 +1,9 @@
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app.main import create_app
 from app.schemas import JobRequest, validate_job_request
 
 
@@ -76,3 +78,40 @@ def test_validate_job_accepts_valid_request(tmp_path):
 
     validate_job_request(request, cpu_count=8)
     assert Path(request.outputDir).exists()
+
+
+def test_health_endpoint_reports_status(tmp_path):
+    client = TestClient(create_app(job_store_path=tmp_path / "jobs.json"))
+
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert "ffmpeg" in response.json()
+    assert "ffprobe" in response.json()
+
+
+def test_jobs_endpoint_lists_recent_jobs(tmp_path):
+    client = TestClient(create_app(job_store_path=tmp_path / "jobs.json"))
+
+    response = client.get("/api/jobs")
+
+    assert response.status_code == 200
+    assert response.json() == {"items": []}
+
+
+def test_create_job_rejects_invalid_payload(tmp_path):
+    client = TestClient(create_app(job_store_path=tmp_path / "jobs.json"))
+
+    response = client.post(
+        "/api/jobs",
+        json={
+            "inputPath": str(tmp_path / "missing.mp4"),
+            "outputDir": str(tmp_path / "out"),
+            "segmentCount": 4,
+            "concurrency": 1,
+            "frameIntervalSeconds": 5,
+        },
+    )
+
+    assert response.status_code == 400
+    assert "Input file does not exist" in response.json()["detail"]
