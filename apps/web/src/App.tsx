@@ -1,43 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { ExecutionMode, PublicToolPluginConfig, ToolDemoConfig, ToolDistributionConfig } from '@ai-tools/shared';
 
+import { fetchCategories, fetchTools, type PublicCategory, type PublicTool } from './api/catalog';
 import { AdminPanel } from './features/admin/AdminPanel';
 import { ToolRunner } from './features/tool-runner/ToolRunner';
 
 type Language = 'zh' | 'en';
-type ViewName =
-  | 'Workspace'
-  | 'Tools'
-  | 'Workflows'
-  | 'Executions'
-  | 'Datasets'
-  | 'Integrations'
-  | 'API Keys'
-  | 'Settings'
-  | 'Admin'
-  | 'Runner';
+type ViewName = 'Tools' | 'Workflows' | 'Executions' | 'Datasets' | 'Integrations' | 'API Keys' | 'Settings' | 'Admin' | 'Runner';
 type PublicViewName = Exclude<ViewName, 'Admin' | 'Runner'>;
-type CategoryKey = 'all' | 'content' | 'productivity' | 'media' | 'video';
-
-interface ToolDefinition {
-  key: string;
-  icon: string;
-  categoryKey: Exclude<CategoryKey, 'all'>;
-  featured: boolean;
-  active: boolean;
-  executionMode?: ExecutionMode;
-  pluginConfig?: PublicToolPluginConfig;
-  demoConfig?: ToolDemoConfig;
-  distributionConfig?: ToolDistributionConfig;
-  copy: Record<Language, { name: string; description: string }>;
-}
+type CategoryKey = 'all' | string;
 
 interface ToolCardData {
   key: string;
   name: string;
   category: string;
-  categoryKey: Exclude<CategoryKey, 'all'>;
+  categoryKey: string;
   description: string;
   icon: string;
   featured: boolean;
@@ -48,189 +26,11 @@ interface ToolCardData {
   distributionConfig?: ToolDistributionConfig;
 }
 
-const basePluginConfig: PublicToolPluginConfig = {
-  inputs: [
-    {
-      name: 'topic',
-      label: '主题',
-      type: 'textarea',
-      required: true,
-      placeholder: '描述你希望 AI 工具生成的内容',
-    },
-    {
-      name: 'tone',
-      label: '语气',
-      type: 'select',
-      options: [
-        { label: '专业', value: 'professional' },
-        { label: '有活力', value: 'energetic' },
-        { label: '简洁', value: 'concise' },
-      ],
-    },
-    {
-      name: 'duration',
-      label: '时长',
-      type: 'number',
-      defaultValue: 60,
-    },
-  ],
-  result: { type: 'text' },
-  async: { enabled: false },
-};
-
-const englishPluginConfig: PublicToolPluginConfig = {
-  inputs: [
-    {
-      name: 'topic',
-      label: 'Topic',
-      type: 'textarea',
-      required: true,
-      placeholder: 'Describe what you want this AI tool to produce',
-    },
-    {
-      name: 'tone',
-      label: 'Tone',
-      type: 'select',
-      options: [
-        { label: 'Professional', value: 'professional' },
-        { label: 'Energetic', value: 'energetic' },
-        { label: 'Concise', value: 'concise' },
-      ],
-    },
-    {
-      name: 'duration',
-      label: 'Duration',
-      type: 'number',
-      defaultValue: 60,
-    },
-  ],
-  result: { type: 'text' },
-  async: { enabled: false },
-};
-
-const toolDefinitions: ToolDefinition[] = [
-  {
-    key: 'script-builder',
-    categoryKey: 'content',
-    icon: 'doc',
-    featured: true,
-    active: true,
-    pluginConfig: basePluginConfig,
-    copy: {
-      zh: {
-        name: '脚本生成器',
-        description: '生成结构化脚本、大纲和内容初稿，适合短视频、图文和课程内容。',
-      },
-      en: {
-        name: 'Script Builder',
-        description: 'Generate structured scripts, outlines, and content drafts with AI assistance.',
-      },
-    },
-  },
-  {
-    key: 'prompt-optimizer',
-    categoryKey: 'productivity',
-    icon: 'chat',
-    featured: true,
-    active: true,
-    pluginConfig: basePluginConfig,
-    copy: {
-      zh: {
-        name: '提示词优化器',
-        description: '优化提示词结构、上下文和约束，让输出更稳定、更清晰。',
-      },
-      en: {
-        name: 'Prompt Optimizer',
-        description: 'Refine prompts for stronger responses, cleaner structure, and higher output quality.',
-      },
-    },
-  },
-  {
-    key: 'image-workflow',
-    categoryKey: 'media',
-    icon: 'image',
-    featured: true,
-    active: true,
-    pluginConfig: basePluginConfig,
-    copy: {
-      zh: {
-        name: '图像工作流',
-        description: '编排图像生成、编辑、增强和批量处理能力，沉淀可复用流程。',
-      },
-      en: {
-        name: 'Image Workflow',
-        description: 'Create, edit, and enhance images using advanced AI image pipelines.',
-      },
-    },
-  },
-  {
-    key: 'video-planner',
-    categoryKey: 'video',
-    icon: 'video',
-    featured: true,
-    active: true,
-    pluginConfig: basePluginConfig,
-    copy: {
-      zh: {
-        name: '视频策划器',
-        description: '规划视频选题、分镜、镜头清单和脚本，适合内容生产团队。',
-      },
-      en: {
-        name: 'Video Planner',
-        description: 'Plan video content with AI-powered storyboards, shot lists, and scripting.',
-      },
-    },
-  },
-  {
-    key: 'local-video-toolkit',
-    categoryKey: 'video',
-    icon: 'video',
-    featured: true,
-    active: true,
-    executionMode: 'hybrid',
-    demoConfig: {
-      enabled: false,
-      description: '当前版本优先支持本地真实视频处理；平台演示后续使用小样例视频实现。',
-      limitations: ['真实视频处理在本机运行', '需要本地安装 FFmpeg/FFprobe'],
-    },
-    distributionConfig: {
-      type: 'local-package',
-      packagePath: 'tools/local-video-toolkit',
-      readmePath: 'tools/local-video-toolkit/README.md',
-      startCommand: 'tools/local-video-toolkit/start.bat',
-      expectedLocalUrl: 'http://127.0.0.1:7860',
-      requirements: ['Python 3.9+', 'FFmpeg', 'FFprobe'],
-      supportedPlatforms: ['Windows'],
-    },
-    copy: {
-      zh: {
-        name: '本地视频切割与抽帧工具',
-        description: '本地运行的视频切割、并发抽帧和可选合并工具，适合长直播录屏和课程录屏拆分。',
-      },
-      en: {
-        name: 'Local Video Toolkit',
-        description: 'Split long recordings, extract frames in parallel, and optionally merge video segments locally.',
-      },
-    },
-  },
-];
-
-const categoryKeys: CategoryKey[] = ['all', 'content', 'productivity', 'media', 'video'];
-const navItems: PublicViewName[] = [
-  'Workspace',
-  'Tools',
-  'Workflows',
-  'Executions',
-  'Datasets',
-  'Integrations',
-  'API Keys',
-  'Settings',
-];
+const navItems: PublicViewName[] = ['Tools', 'Workflows', 'Executions', 'Datasets', 'Integrations', 'API Keys', 'Settings'];
 
 const copy = {
   zh: {
     nav: {
-      Workspace: '工作台',
       Tools: '工具库',
       Workflows: '工作流',
       Executions: '执行记录',
@@ -239,25 +39,18 @@ const copy = {
       'API Keys': 'API 密钥',
       Settings: '设置',
     } satisfies Record<PublicViewName, string>,
-    categories: {
-      all: '全部',
-      content: '内容与写作',
-      productivity: '效率工具',
-      media: '媒体与设计',
-      video: '视频',
-    } satisfies Record<CategoryKey, string>,
     topbar: {
       mainNavigation: '主导航',
-      toggleNavigation: '返回工作台',
+      toggleNavigation: '返回工具库',
       searchLabel: '搜索工具',
-      searchPlaceholder: '搜索工具、工作流、执行记录...',
+      searchPlaceholder: '搜索工具、分类、标签...',
       newButton: '新建',
+      language: '语言',
     },
-    workspace: {
-      current: '当前工作区',
-      title: '精选 AI 工具',
-      subtitle: '面向工程实战的 AI 工具入口。工具可注册、可分类、可运行，并预留运营能力。',
-      viewAll: '查看全部工具',
+    library: {
+      title: '工具库',
+      subtitle: '从数据库配置工具，平台负责展示、演示和发布入口；工具本体可以下载到本地运行。',
+      all: '全部',
       featured: '精选',
       active: '启用',
       runtime: {
@@ -269,55 +62,31 @@ const copy = {
       save: '收藏',
       saved: '已收藏',
       categoryLabel: '工具分类',
-      activityLabel: '平台动态',
-    },
-    recent: {
-      title: '最近执行',
-      subtitle: '最近的工具运行和工作流任务。',
-      columns: ['名称', '工具', '状态', '耗时'],
-      rows: [
-        { name: 'YouTube 脚本 - AI 趋势', tool: '脚本生成器', status: '已完成', statusKey: 'completed', duration: '1分32秒' },
-        { name: '博客头图视觉', tool: '图像工作流', status: '运行中', statusKey: 'running', duration: '-' },
-        { name: '解释型视频方案', tool: '视频策划器', status: '排队中', statusKey: 'queued', duration: '-' },
-      ],
-    },
-    side: {
-      systemStatus: '系统状态',
-      allOperational: '全部系统运行正常',
-      updated: '2 分钟前更新',
-      toolActivity: '工具动态',
-      live: '实时',
-      activities: ['图像任务已完成', '脚本任务已完成', '视频任务已排队'],
-      ago: '分钟前',
-      quickStart: '快速开始',
-      quickLinks: [
-        ['创建执行任务', 'Executions'],
-        ['浏览全部工具', 'Tools'],
-        ['创建工作流', 'Workflows'],
-        ['导入数据集', 'Datasets'],
-      ] as Array<[string, PublicViewName]>,
+      emptyTitle: '暂无可用工具',
+      emptyText: '数据库里还没有启用的工具。发布或启用工具后，这里会自动显示。',
+      loading: '正在加载工具...',
+      error: '工具库加载失败，请检查 API 服务是否已启动。',
     },
     views: {
-      Tools: '浏览所有可用 AI 工具，并打开已配置的工具运行器。',
-      Workflows: '将单个工具和任务组合成多步骤 AI 工作流。',
-      Executions: '监控最近的工具运行、排队任务和执行结果。',
-      Datasets: '为未来的 AI 工具流程准备可复用数据源。',
-      Integrations: '连接外部 AI 服务、API 和发布渠道。',
-      'API Keys': '预留凭据配置和服务商密钥能力，支持安全执行。',
-      Settings: '配置平台策略、注册控制和系统默认项。',
-    } satisfies Record<Exclude<PublicViewName, 'Workspace'>, string>,
+      Workflows: '把多个工具编排成可复用流程，后续支持人工节点、批处理和审批。',
+      Executions: '查看工具运行、排队任务和执行结果。',
+      Datasets: '管理工具运行需要的本地或平台数据源。',
+      Integrations: '预留外部模型服务、发布渠道和第三方 API 集成。',
+      'API Keys': '预留凭据配置能力，后续用于安全执行和服务商接入。',
+      Settings: '配置平台策略、注册规则和运营开关。',
+    } satisfies Record<Exclude<PublicViewName, 'Tools'>, string>,
     utility: {
-      workspaceSuffix: '工作区',
-      ready: '这里已经接入真实导航状态，后续可以继续实现业务模块。',
+      suffix: '模块',
+      ready: '这个模块已保留导航入口，后续可以按运营需求继续扩展。',
     },
     runner: {
-      back: '返回工作台',
+      back: '返回工具库',
       runTool: '运行工具',
       running: '运行中...',
       result: '结果',
       emptyResult: '运行工具后会在这里生成结果。',
       taskStatusArea: '任务状态区',
-      taskStatusDescription: '为未来的图像、视频、工作流和批量任务预留。',
+      taskStatusDescription: '为未来图片、视频、工作流和批量任务预留。',
       asyncReady: '异步就绪',
       syncHttp: '同步 HTTP',
       localMode: '本地运行',
@@ -336,7 +105,6 @@ const copy = {
   },
   en: {
     nav: {
-      Workspace: 'Workspace',
       Tools: 'Tools',
       Workflows: 'Workflows',
       Executions: 'Executions',
@@ -345,25 +113,18 @@ const copy = {
       'API Keys': 'API Keys',
       Settings: 'Settings',
     } satisfies Record<PublicViewName, string>,
-    categories: {
-      all: 'All',
-      content: 'Content & Writing',
-      productivity: 'Productivity',
-      media: 'Media & Design',
-      video: 'Video',
-    } satisfies Record<CategoryKey, string>,
     topbar: {
       mainNavigation: 'Main navigation',
-      toggleNavigation: 'Toggle navigation',
+      toggleNavigation: 'Back to tools',
       searchLabel: 'Search tools',
-      searchPlaceholder: 'Search tools, workflows, executions...',
+      searchPlaceholder: 'Search tools, categories, tags...',
       newButton: 'New',
+      language: 'Language',
     },
-    workspace: {
-      current: 'Current Workspace',
-      title: 'Featured AI Tools',
-      subtitle: 'Curated tools to accelerate AI projects. All tools are production-ready and actively maintained.',
-      viewAll: 'View all tools',
+    library: {
+      title: 'Tool Library',
+      subtitle: 'Tools are configured from the database. The platform shows, demos, and publishes them while local packages can run on your machine.',
+      all: 'All',
       featured: 'Featured',
       active: 'Active',
       runtime: {
@@ -375,49 +136,25 @@ const copy = {
       save: 'Save',
       saved: 'Saved',
       categoryLabel: 'Tool categories',
-      activityLabel: 'Platform activity',
-    },
-    recent: {
-      title: 'Recent Executions',
-      subtitle: 'Your latest tool runs and workflows.',
-      columns: ['Name', 'Tool', 'Status', 'Duration'],
-      rows: [
-        { name: 'YouTube Script - AI Trends', tool: 'Script Builder', status: 'Completed', statusKey: 'completed', duration: '1m 32s' },
-        { name: 'Blog Header Visuals', tool: 'Image Workflow', status: 'Running', statusKey: 'running', duration: '-' },
-        { name: 'Explainer Video Plan', tool: 'Video Planner', status: 'Queued', statusKey: 'queued', duration: '-' },
-      ],
-    },
-    side: {
-      systemStatus: 'System Status',
-      allOperational: 'All systems operational',
-      updated: 'Updated 2m ago',
-      toolActivity: 'Tool Activity',
-      live: 'Live',
-      activities: ['Image run completed', 'Script run completed', 'Video run queued'],
-      ago: 'm ago',
-      quickStart: 'Quick Start',
-      quickLinks: [
-        ['Create New Execution', 'Executions'],
-        ['Browse All Tools', 'Tools'],
-        ['Create Workflow', 'Workflows'],
-        ['Import Dataset', 'Datasets'],
-      ] as Array<[string, PublicViewName]>,
+      emptyTitle: 'No tools available',
+      emptyText: 'No enabled tools exist in the database yet. Published tools will appear here automatically.',
+      loading: 'Loading tools...',
+      error: 'Tool library failed to load. Check that the API service is running.',
     },
     views: {
-      Tools: 'Browse all available AI tools and open a configured tool runner.',
-      Workflows: 'Compose multi-step AI workflows from individual tools and tasks.',
-      Executions: 'Monitor recent tool runs, queued jobs, and execution outcomes.',
-      Datasets: 'Prepare reusable data sources for future AI tool workflows.',
-      Integrations: 'Connect external AI providers, APIs, and publishing channels.',
-      'API Keys': 'Reserve credential profiles and provider keys for secure tool execution.',
-      Settings: 'Configure platform policies, registration controls, and system defaults.',
-    } satisfies Record<Exclude<PublicViewName, 'Workspace'>, string>,
+      Workflows: 'Compose reusable workflows from tools, manual steps, batch jobs, and approvals.',
+      Executions: 'Review tool runs, queued jobs, and execution results.',
+      Datasets: 'Manage local and platform data sources used by tools.',
+      Integrations: 'Reserve integrations for model providers, publishing channels, and third-party APIs.',
+      'API Keys': 'Reserve credential profiles for secure execution and provider access.',
+      Settings: 'Configure platform policy, registration rules, and operations switches.',
+    } satisfies Record<Exclude<PublicViewName, 'Tools'>, string>,
     utility: {
-      workspaceSuffix: 'workspace',
-      ready: 'This area is wired as a real navigation state and ready for the next implementation slice.',
+      suffix: 'module',
+      ready: 'This module keeps the navigation entry ready for future product expansion.',
     },
     runner: {
-      back: 'Back to workspace',
+      back: 'Back to tools',
       runTool: 'Run Tool',
       running: 'Running...',
       result: 'Result',
@@ -446,28 +183,61 @@ export function App() {
   const [language, setLanguage] = useState<Language>('zh');
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey>('all');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<ViewName>('Workspace');
+  const [view, setView] = useState<ViewName>('Tools');
   const [selectedToolKey, setSelectedToolKey] = useState<string>();
   const [savedTools, setSavedTools] = useState<Set<string>>(() => new Set());
+  const [categories, setCategories] = useState<PublicCategory[]>([]);
+  const [catalogTools, setCatalogTools] = useState<PublicTool[]>([]);
+  const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading');
   const t = copy[language];
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCatalog() {
+      setCatalogState('loading');
+      try {
+        const [nextCategories, nextTools] = await Promise.all([fetchCategories(), fetchTools()]);
+        if (!cancelled) {
+          setCategories(nextCategories);
+          setCatalogTools(nextTools);
+          setCatalogState('ready');
+        }
+      } catch {
+        if (!cancelled) {
+          setCatalogState('error');
+        }
+      }
+    }
+
+    void loadCatalog();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
   const tools = useMemo<ToolCardData[]>(
     () =>
-      toolDefinitions.map((tool) => ({
-        key: tool.key,
-        name: tool.copy[language].name,
-        category: t.categories[tool.categoryKey],
-        categoryKey: tool.categoryKey,
-        description: tool.copy[language].description,
-        icon: tool.icon,
-        featured: tool.featured,
-        active: tool.active,
-        executionMode: tool.executionMode ?? 'hosted',
-        pluginConfig: tool.pluginConfig ? (language === 'zh' ? tool.pluginConfig : englishPluginConfig) : undefined,
-        demoConfig: tool.demoConfig,
-        distributionConfig: tool.distributionConfig,
-      })),
-    [language, t.categories],
+      catalogTools.map((tool) => {
+        const category = categoryById.get(tool.categoryId);
+        return {
+          key: tool.slug,
+          name: tool.name,
+          category: category?.name ?? '未分类',
+          categoryKey: category?.slug ?? 'uncategorized',
+          description: tool.description,
+          icon: tool.icon,
+          featured: tool.featured,
+          active: tool.enabled,
+          executionMode: tool.executionMode,
+          pluginConfig: tool.pluginConfig,
+          demoConfig: tool.demoConfig,
+          distributionConfig: tool.distributionConfig,
+        };
+      }),
+    [catalogTools, categoryById],
   );
   const selectedTool = tools.find((tool) => tool.key === selectedToolKey);
 
@@ -503,7 +273,7 @@ export function App() {
     });
   }
 
-  const activeNav = view === 'Runner' || view === 'Admin' ? 'Workspace' : view;
+  const activeNav = view === 'Runner' || view === 'Admin' ? 'Tools' : view;
 
   return (
     <div className="app-shell">
@@ -515,26 +285,19 @@ export function App() {
 
         <nav className="nav-list">
           {navItems.map((item) => (
-            <button
-              className={activeNav === item ? 'nav-item active' : 'nav-item'}
-              key={item}
-              onClick={() => setView(item)}
-            >
-              <span className="nav-icon" aria-hidden="true" />
+            <button className={activeNav === item ? 'nav-item active' : 'nav-item'} key={item} onClick={() => setView(item)}>
+              <span className={`nav-icon ${iconClassForView(item)}`} aria-hidden="true">
+                {iconForView(item)}
+              </span>
               {t.nav[item]}
             </button>
           ))}
         </nav>
-
-        <div className="workspace-switcher">
-          <span>{t.workspace.current}</span>
-          <strong>AI Tools Lab</strong>
-        </div>
       </aside>
 
       <main className="main-panel">
         <header className="topbar">
-          <button className="icon-button" aria-label={t.topbar.toggleNavigation} onClick={() => setView('Workspace')}>
+          <button className="icon-button" aria-label={t.topbar.toggleNavigation} onClick={() => setView('Tools')}>
             <span />
             <span />
             <span />
@@ -547,11 +310,11 @@ export function App() {
               placeholder={t.topbar.searchPlaceholder}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              onFocus={() => setView('Workspace')}
+              onFocus={() => setView('Tools')}
             />
           </label>
           <label className="language-control">
-            <span>{language === 'zh' ? '语言' : 'Language'}</span>
+            <span>{t.topbar.language}</span>
             <select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
               <option value="zh">中文</option>
               <option value="en">English</option>
@@ -566,10 +329,10 @@ export function App() {
 
         {view === 'Runner' && selectedTool ? (
           <div>
-            <button className="back-button" onClick={() => setView('Workspace')}>
+            <button className="back-button" onClick={() => setView('Tools')}>
               {t.runner.back}
             </button>
-            {selectedTool.pluginConfig && selectedTool.executionMode === 'hosted' ? (
+            {selectedTool.pluginConfig && (selectedTool.executionMode === 'hosted' || selectedTool.executionMode === 'hybrid') ? (
               <ToolRunner
                 copy={t.runner}
                 executeTool={async (input) => ({
@@ -589,12 +352,12 @@ export function App() {
         ) : null}
 
         {view !== 'Admin' && view !== 'Runner' ? (
-          view === 'Workspace' || view === 'Tools' ? (
-            <WorkspaceView
-              categoryLabels={t.categories}
+          view === 'Tools' ? (
+            <ToolLibraryView
+              categories={categories}
+              catalogState={catalogState}
               copy={t}
               onOpenTool={openTool}
-              onQuickAction={(nextView) => setView(nextView)}
               onToggleSaved={toggleSaved}
               savedTools={savedTools}
               selectedCategory={selectedCategory}
@@ -610,138 +373,101 @@ export function App() {
   );
 }
 
-function WorkspaceView({
+function ToolLibraryView({
+  categories,
   tools: visibleTools,
   selectedCategory,
   setSelectedCategory,
   savedTools,
   onToggleSaved,
   onOpenTool,
-  onQuickAction,
   copy: t,
-  categoryLabels,
+  catalogState,
 }: {
+  categories: PublicCategory[];
   tools: ToolCardData[];
   selectedCategory: CategoryKey;
   setSelectedCategory: (category: CategoryKey) => void;
   savedTools: Set<string>;
   onToggleSaved: (toolName: string) => void;
   onOpenTool: (tool: ToolCardData) => void;
-  onQuickAction: (view: PublicViewName) => void;
   copy: (typeof copy)[Language];
-  categoryLabels: Record<CategoryKey, string>;
+  catalogState: 'loading' | 'ready' | 'error';
 }) {
   return (
-    <section className="content-grid">
+    <section className="content-grid library-page">
       <div className="workspace-content">
         <div className="section-heading">
           <div>
-            <h1>{t.workspace.title}</h1>
-            <p>{t.workspace.subtitle}</p>
+            <h1>{t.library.title}</h1>
+            <p>{t.library.subtitle}</p>
           </div>
-          <a href="#tools">{t.workspace.viewAll}</a>
         </div>
 
-        <div className="tool-grid" id="tools">
-          {visibleTools.map((tool) => {
-            const saved = savedTools.has(tool.key);
-            return (
-              <article className="tool-card" data-testid="tool-card" key={tool.key}>
-                <div className="card-meta">
-                  {tool.featured ? <span className="state-chip">{t.workspace.featured}</span> : <span />}
-                  <span className={`runtime-chip ${tool.executionMode}`}>{t.workspace.runtime[tool.executionMode]}</span>
-                  <span className="active-state">{t.workspace.active}</span>
-                </div>
-                <div className={`tool-icon ${tool.icon}`} aria-hidden="true" />
-                <h2>{tool.name}</h2>
-                <span className="tool-category">{tool.category}</span>
-                <p>{tool.description}</p>
-                <div className="card-actions">
-                  <button className="launch-button" onClick={() => onOpenTool(tool)}>
-                    {t.workspace.launch}
-                  </button>
-                  <button
-                    className={saved ? 'bookmark-button saved' : 'bookmark-button'}
-                    aria-label={`${saved ? t.workspace.saved : t.workspace.save} ${tool.name}`}
-                    onClick={() => onToggleSaved(tool.key)}
-                  />
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        <div className="category-strip" aria-label={t.workspace.categoryLabel}>
-          {categoryKeys.map((category) => (
+        <div className="category-strip" aria-label={t.library.categoryLabel}>
+          <button className={selectedCategory === 'all' ? 'category-chip selected' : 'category-chip'} onClick={() => setSelectedCategory('all')}>
+            <span className="category-icon" aria-hidden="true">
+              #
+            </span>
+            {t.library.all}
+          </button>
+          {categories.map((category) => (
             <button
-              className={selectedCategory === category ? 'category-chip selected' : 'category-chip'}
-              key={category}
-              onClick={() => setSelectedCategory(category)}
+              className={selectedCategory === category.slug ? 'category-chip selected' : 'category-chip'}
+              key={category.slug}
+              onClick={() => setSelectedCategory(category.slug)}
             >
-              {categoryLabels[category]}
+              <span className="category-icon" aria-hidden="true">
+                {iconForKey(category.icon)}
+              </span>
+              {category.name}
             </button>
           ))}
         </div>
 
-        <section className="recent-section">
-          <div className="section-heading compact">
-            <div>
-              <h2>{t.recent.title}</h2>
-              <p>{t.recent.subtitle}</p>
-            </div>
-          </div>
+        {catalogState === 'loading' ? <div className="empty-state">{t.library.loading}</div> : null}
+        {catalogState === 'error' ? <div className="empty-state">{t.library.error}</div> : null}
 
-          <div className="execution-table">
-            <div className="table-row table-head">
-              {t.recent.columns.map((column) => (
-                <span key={column}>{column}</span>
-              ))}
-            </div>
-            {t.recent.rows.map((execution) => (
-              <div className="table-row" key={execution.name}>
-                <strong>{execution.name}</strong>
-                <span>{execution.tool}</span>
-                <span className={`status ${execution.statusKey}`}>{execution.status}</span>
-                <span>{execution.duration}</span>
-              </div>
-            ))}
+        {catalogState === 'ready' && visibleTools.length === 0 ? (
+          <div className="empty-state">
+            <h2>{t.library.emptyTitle}</h2>
+            <p>{t.library.emptyText}</p>
           </div>
-        </section>
+        ) : null}
+
+        {catalogState === 'ready' && visibleTools.length > 0 ? (
+          <div className="tool-grid" id="tools">
+            {visibleTools.map((tool) => {
+              const saved = savedTools.has(tool.key);
+              return (
+                <article className="tool-card" data-testid="tool-card" key={tool.key}>
+                  <div className="card-meta">
+                    {tool.featured ? <span className="state-chip">{t.library.featured}</span> : <span />}
+                    <span className={`runtime-chip ${tool.executionMode}`}>{t.library.runtime[tool.executionMode]}</span>
+                    {tool.active ? <span className="active-state">{t.library.active}</span> : null}
+                  </div>
+                  <div className={`tool-icon ${tool.icon}`} data-testid="tool-icon" aria-hidden="true">
+                    {iconForKey(tool.icon)}
+                  </div>
+                  <h2>{tool.name}</h2>
+                  <span className="tool-category">{tool.category}</span>
+                  <p>{tool.description}</p>
+                  <div className="card-actions">
+                    <button className="launch-button" onClick={() => onOpenTool(tool)}>
+                      {t.library.launch}
+                    </button>
+                    <button
+                      className={saved ? 'bookmark-button saved' : 'bookmark-button'}
+                      aria-label={`${saved ? t.library.saved : t.library.save} ${tool.name}`}
+                      onClick={() => onToggleSaved(tool.key)}
+                    />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
-
-      <aside className="activity-panel" aria-label={t.workspace.activityLabel}>
-        <section className="side-panel">
-          <h2>{t.side.systemStatus}</h2>
-          <p className="ok-text">{t.side.allOperational}</p>
-          <span>{t.side.updated}</span>
-        </section>
-
-        <section className="side-panel">
-          <div className="side-title">
-            <h2>{t.side.toolActivity}</h2>
-            <span className="live-pill">{t.side.live}</span>
-          </div>
-          {t.side.activities.map((item, index) => (
-            <div className="activity-item" key={item}>
-              <span className="activity-icon" />
-              <div>
-                <strong>{item}</strong>
-                <p>{index + 2}{t.side.ago}</p>
-              </div>
-            </div>
-          ))}
-        </section>
-
-        <section className="side-panel">
-          <h2>{t.side.quickStart}</h2>
-          {t.side.quickLinks.map(([item, nextView]) => (
-            <button className="quick-link" key={item} onClick={() => onQuickAction(nextView)}>
-              <span />
-              {item}
-            </button>
-          ))}
-        </section>
-      </aside>
     </section>
   );
 }
@@ -814,7 +540,7 @@ function LocalToolDetail({ tool, copy: runnerCopy }: { tool: ToolCardData; copy:
   );
 }
 
-function UtilityView({ view, copy: t }: { view: Exclude<PublicViewName, 'Workspace'>; copy: (typeof copy)[Language] }) {
+function UtilityView({ view, copy: t }: { view: Exclude<PublicViewName, 'Tools'>; copy: (typeof copy)[Language] }) {
   return (
     <section className="utility-view">
       <div className="section-heading">
@@ -825,10 +551,44 @@ function UtilityView({ view, copy: t }: { view: Exclude<PublicViewName, 'Workspa
       </div>
       <div className="utility-panel">
         <h2>
-          {t.nav[view]} {t.utility.workspaceSuffix}
+          {t.nav[view]} {t.utility.suffix}
         </h2>
         <p>{t.utility.ready}</p>
       </div>
     </section>
   );
+}
+
+function iconForKey(icon: string) {
+  const icons: Record<string, string> = {
+    video: '▶',
+    'file-text': '文',
+    pen: '✎',
+    image: '□',
+    chat: '…',
+    workflow: '↔',
+    database: '▦',
+    key: '⌘',
+    settings: '⚙',
+  };
+
+  return icons[icon] ?? '◆';
+}
+
+function iconForView(view: PublicViewName) {
+  const icons: Record<PublicViewName, string> = {
+    Tools: '◆',
+    Workflows: '↔',
+    Executions: '✓',
+    Datasets: '▦',
+    Integrations: '+',
+    'API Keys': '⌘',
+    Settings: '⚙',
+  };
+
+  return icons[view];
+}
+
+function iconClassForView(view: PublicViewName) {
+  return view.toLowerCase().replace(/\s+/g, '-');
 }

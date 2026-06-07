@@ -1,45 +1,123 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../App';
 
+const videoCategory = {
+  id: 'cat-video',
+  name: '视频',
+  slug: 'video',
+  description: '视频处理',
+  icon: 'video',
+  sortOrder: 10,
+  enabled: true,
+};
+
+const localVideoTool = {
+  id: 'tool-local-video',
+  name: '本地视频切割与抽帧工具',
+  slug: 'local-video-toolkit',
+  description: '本地运行的视频切割、并发抽帧和可选合并工具。',
+  icon: 'video',
+  categoryId: 'cat-video',
+  tags: ['video', 'local'],
+  featured: true,
+  sortOrder: 1,
+  enabled: true,
+  version: '0.1.0',
+  reviewStatus: 'approved',
+  executionMode: 'hybrid',
+  demoConfig: { enabled: false },
+  distributionConfig: {
+    type: 'local-package',
+    packagePath: 'tools/local-video-toolkit',
+    readmePath: 'tools/local-video-toolkit/README.md',
+    startCommand: 'tools/local-video-toolkit/start.bat',
+    expectedLocalUrl: 'http://127.0.0.1:7860',
+    requirements: ['Python 3.9+', 'FFmpeg', 'FFprobe'],
+    supportedPlatforms: ['Windows'],
+  },
+};
+
+function mockCatalog(categories = [videoCategory], tools = [localVideoTool]) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/categories')) {
+        return Response.json(categories);
+      }
+      if (url.endsWith('/tools')) {
+        return Response.json(tools);
+      }
+      return new Response(null, { status: 404 });
+    }),
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('public portal', () => {
-  it('renders featured tools first with Chinese card details by default', () => {
+  it('renders database configured tools without workspace-only chrome or fake demo cards', async () => {
+    mockCatalog();
     render(<App />);
 
-    const cards = screen.getAllByTestId('tool-card');
+    expect(await screen.findByRole('heading', { name: '工具库' })).toBeInTheDocument();
+    expect(screen.getByText('本地视频切割与抽帧工具')).toBeInTheDocument();
+    expect(screen.queryByText('脚本生成器')).not.toBeInTheDocument();
+    expect(screen.queryByText('当前工作区')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '工作台' })).not.toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { name: '精选 AI 工具' })).toBeInTheDocument();
-    expect(cards[0]).toHaveTextContent('脚本生成器');
-    expect(cards[0]).toHaveTextContent('内容与写作');
-    expect(cards[0]).toHaveTextContent('生成结构化脚本');
-    expect(cards[0]).toHaveTextContent('启动');
+    const card = screen.getByTestId('tool-card');
+    expect(within(card).getByTestId('tool-icon')).toHaveTextContent('▶');
+    expect(within(card).getByText('Hybrid')).toBeInTheDocument();
   });
 
-  it('filters tools by category', async () => {
+  it('filters tools by database category and keyword', async () => {
     const user = userEvent.setup();
+    mockCatalog(
+      [
+        videoCategory,
+        { ...videoCategory, id: 'cat-writing', name: '内容', slug: 'content', icon: 'file-text', sortOrder: 20 },
+      ],
+      [
+        localVideoTool,
+        {
+          ...localVideoTool,
+          id: 'tool-writing',
+          name: '数据库里的写作工具',
+          slug: 'writer-from-db',
+          categoryId: 'cat-writing',
+          icon: 'file-text',
+          executionMode: 'local',
+        },
+      ],
+    );
     render(<App />);
 
-    await user.click(screen.getByRole('button', { name: '视频' }));
+    await screen.findByText('本地视频切割与抽帧工具');
+    const categoryStrip = screen.getByLabelText('工具分类');
+    await user.click(within(categoryStrip).getByRole('button', { name: /视频/ }));
 
-    const cards = screen.getAllByTestId('tool-card');
-    expect(cards).toHaveLength(2);
-    expect(within(cards[0]).getByText('视频策划器')).toBeInTheDocument();
-    expect(within(cards[1]).getByText('本地视频切割与抽帧工具')).toBeInTheDocument();
-    expect(within(cards[1]).getByText('Hybrid')).toBeInTheDocument();
-    expect(within(cards[0]).queryByText('提示词优化器')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('tool-card')).toHaveLength(1);
+    expect(screen.getByText('本地视频切割与抽帧工具')).toBeInTheDocument();
+    expect(screen.queryByText('数据库里的写作工具')).not.toBeInTheDocument();
+
+    await user.click(within(categoryStrip).getByRole('button', { name: /全部/ }));
+    await user.type(screen.getByRole('searchbox', { name: '搜索工具' }), '写作');
+
+    expect(screen.getAllByTestId('tool-card')).toHaveLength(1);
+    expect(screen.getByText('数据库里的写作工具')).toBeInTheDocument();
   });
 
-  it('filters tools by keyword', async () => {
-    const user = userEvent.setup();
+  it('shows an empty state when the database has no public tools', async () => {
+    mockCatalog([videoCategory], []);
     render(<App />);
 
-    await user.type(screen.getByRole('searchbox', { name: '搜索工具' }), '图像');
-
-    const cards = screen.getAllByTestId('tool-card');
-    expect(cards).toHaveLength(1);
-    expect(within(cards[0]).getByText('图像工作流')).toBeInTheDocument();
-    expect(within(cards[0]).queryByText('脚本生成器')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('暂无可用工具')).toBeInTheDocument());
+    expect(screen.queryByTestId('tool-card')).not.toBeInTheDocument();
   });
 });

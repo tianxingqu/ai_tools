@@ -2,14 +2,19 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+import { parseToolRuntimeConfig } from '@ai-tools/shared';
+
 import type { Category, CategoryInput } from '../categories/categories.service';
 import type { Tool, ToolInput } from '../tools/tools.service';
-import { parseToolRuntimeConfig } from '@ai-tools/shared';
+
+export interface CatalogDatabaseOptions {
+  seed?: boolean;
+}
 
 export class CatalogDatabase {
   private readonly database: DatabaseSync;
 
-  constructor(path = process.env.SQLITE_PATH ?? 'data/ai-tools-lab.sqlite') {
+  constructor(path = process.env.SQLITE_PATH ?? 'data/ai-tools-lab.sqlite', options: CatalogDatabaseOptions = {}) {
     if (path !== ':memory:') {
       mkdirSync(dirname(path), { recursive: true });
     }
@@ -52,6 +57,9 @@ export class CatalogDatabase {
       );
     `);
     this.ensureToolRuntimeColumns();
+    if (options.seed !== false) {
+      this.seedDefaultCatalog();
+    }
   }
 
   private ensureToolRuntimeColumns() {
@@ -66,6 +74,49 @@ export class CatalogDatabase {
     }
     if (!columnNames.has('distributionConfig')) {
       this.database.exec('ALTER TABLE tools ADD COLUMN distributionConfig TEXT');
+    }
+  }
+
+  private seedDefaultCatalog() {
+    const videoCategory =
+      this.getCategoryBySlug('video') ??
+      this.insertCategory({
+        name: '视频',
+        slug: 'video',
+        description: '视频处理、剪辑、抽帧和本地媒体工具',
+        icon: 'video',
+        sortOrder: 10,
+        enabled: true,
+      });
+
+    if (!this.getToolBySlug('local-video-toolkit')) {
+      this.insertTool({
+        name: '本地视频切割与抽帧工具',
+        slug: 'local-video-toolkit',
+        description: '本地运行的视频切割、并发抽帧和可选合并工具，适合长直播录屏和课程录屏拆分。',
+        icon: 'video',
+        categoryId: videoCategory.id,
+        tags: ['video', 'local', 'ffmpeg', 'screen-recording'],
+        featured: true,
+        sortOrder: 1,
+        enabled: true,
+        version: '0.1.0',
+        executionMode: 'hybrid',
+        demoConfig: {
+          enabled: false,
+          description: '当前版本优先支持本地真实视频处理；平台演示后续使用小样例视频实现。',
+          limitations: ['真实视频处理在本机运行', '需要本地安装 FFmpeg/FFprobe'],
+        },
+        distributionConfig: {
+          type: 'local-package',
+          packagePath: 'tools/local-video-toolkit',
+          readmePath: 'tools/local-video-toolkit/README.md',
+          startCommand: 'tools/local-video-toolkit/start.bat',
+          expectedLocalUrl: 'http://127.0.0.1:7860',
+          requirements: ['Python 3.9+', 'FFmpeg', 'FFprobe'],
+          supportedPlatforms: ['Windows'],
+        },
+      });
     }
   }
 

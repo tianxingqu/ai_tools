@@ -27,7 +27,7 @@ export class CategoriesService {
   constructor(
     @Optional()
     @Inject(CatalogDatabase)
-    public readonly database = new CatalogDatabase(':memory:'),
+    public readonly database = new CatalogDatabase(':memory:', { seed: false }),
   ) {}
 
   listPublic() {
