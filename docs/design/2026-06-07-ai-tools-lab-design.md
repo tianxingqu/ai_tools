@@ -94,7 +94,7 @@ The frontend consumes backend APIs through a typed API client. The backend owns 
   - recent execution count.
 - Tool management:
   - create/edit tools,
-  - maintain name, slug, description, icon, category, tags, order, featured state, enabled state, version, review status reservation, publisher reservation, and plugin config.
+  - maintain name, slug, description, icon, category, tags, execution mode, order, featured state, enabled state, version, review status reservation, publisher reservation, and plugin config.
 - Category management:
   - create/edit categories,
   - maintain name, slug, description, icon, order, enabled state.
@@ -154,17 +154,23 @@ Admin APIs:
 
 ## 6. Plugin Configuration
 
-Each tool should have a plugin configuration that describes how the frontend renders the tool and how the backend executes it.
+Each tool should have a plugin configuration that describes how the frontend renders the tool and how the backend executes it or presents local execution instructions.
 
 Suggested configuration sections:
 
 - `inputs`: form fields, labels, field types, defaults, validation rules.
-- `execution`: execution type, HTTP method, URL, headers policy, request mapping, timeout.
+- `execution`: execution type, HTTP method, URL, headers policy, request mapping, timeout. Used only when `executionMode` is `http`.
+- `local`: local package metadata, startup command, documentation path, download or repository location, and expected local URL. Used only when `executionMode` is `local`.
 - `result`: display type such as text, JSON, markdown, link, or task status.
 - `async`: reserved task mode, polling endpoint, callback metadata.
 - `security`: reserved policy references such as credential profile, rate limit profile, and audit level.
 
 The backend must validate plugin config before saving it. Public clients should never be trusted to provide execution configuration during runtime.
+
+Execution modes:
+
+- `http`: the platform backend may proxy execution through `POST /tools/:slug/execute`.
+- `local`: the platform must not process the job remotely. It displays package instructions, local startup commands, and expected local URL for a downloadable/local tool such as Local Video Toolkit.
 
 ## 7. Data Model
 
@@ -200,6 +206,7 @@ The backend must validate plugin config before saving it. Public clients should 
 - icon
 - categoryId
 - tags
+- executionMode (`http` or `local`)
 - featured
 - sortOrder
 - enabled

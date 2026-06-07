@@ -9,12 +9,16 @@ The tool must feel like a practical engineering utility, not a toy demo. It shou
 Initial scope:
 
 - Local startup through `start.bat`.
-- Local browser control panel.
+- Local browser control panel with port fallback starting from `7860`.
 - Manual video path input.
-- Optional local file picker handled by the local app process.
+- Optional Windows local file picker handled by the local app process.
 - Split a long video into a configured number of segments.
 - Extract frames from segments with configurable interval and concurrency.
 - Optional concatenate step for selected/generated clips.
+- Recent job list, job status polling, and job cancellation.
+- Local JSON job registry so recent jobs survive local app restarts.
+- FFmpeg child process cleanup on cancellation and shutdown.
+- Disk-space and long-video warnings before processing.
 - Job status, logs, output list, and report generation.
 - No remote server processing for large videos.
 - Server-side AI Tools Lab may later show this tool as a catalog/demo entry only.
@@ -33,3 +37,4 @@ Product constraints:
 - The tool must run locally without requiring cloud credentials.
 - The app should not upload source videos to any remote server.
 - The first version should prioritize reliability, visible progress, and clear outputs over advanced editing intelligence.
+- FFmpeg commands should be run with subprocess argument lists rather than shell-interpolated strings so Windows paths with spaces are safe.

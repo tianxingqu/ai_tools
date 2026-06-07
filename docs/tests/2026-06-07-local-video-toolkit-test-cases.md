@@ -53,6 +53,37 @@
 - And the response includes a job id.
 - And the job status is `queued` or `running`.
 
+### LVT-JOB-005 Rejects unwritable output directory
+
+- Given `outputDir` points to a location that cannot be written.
+- When the user creates a job.
+- Then the API returns `400`.
+- And the error explains that the output directory is not writable.
+- And no FFmpeg command is started.
+
+### LVT-JOB-006 Rejects invalid frame interval
+
+- Given `frameIntervalSeconds` is `0`.
+- When the user creates a job.
+- Then the API returns `400`.
+- And the error explains that frame interval must be greater than `0`.
+
+### LVT-JOB-007 Warns before very long video processing
+
+- Given FFprobe reports a source video longer than 12 hours.
+- And `confirmLongVideo` is not `true`.
+- When the user creates a job.
+- Then the API returns `400`.
+- And the error explains that long videos require confirmation.
+
+### LVT-JOB-008 Rejects insufficient disk space
+
+- Given the output drive has less free space than the conservative output estimate.
+- And `confirmDiskEstimate` is not accepted.
+- When the user creates a job.
+- Then the API returns `400`.
+- And the error explains the disk-space estimate and available space.
+
 ## 3. FFmpeg Command Construction
 
 ### LVT-CMD-001 Builds duration probe command
@@ -93,6 +124,13 @@
 - Then the processor writes `concat.txt`.
 - And FFmpeg is called with `-f concat -safe 0`.
 
+### LVT-CMD-006 Uses argument lists for Windows paths
+
+- Given an input path like `C:\Users\Me\My Videos\live stream.mp4`.
+- When the split command is built.
+- Then the command is represented as an argument list.
+- And the path is one argument, not a shell-interpolated string.
+
 ## 4. Job Execution
 
 ### LVT-RUN-001 Runs split before frame extraction
@@ -125,6 +163,34 @@
 - Then status is `failed`.
 - And the job error includes a stderr excerpt.
 - And the UI shows the failed stage.
+
+### LVT-RUN-005 Cancels a running job
+
+- Given a job is running FFmpeg child processes.
+- When the user calls `POST /api/jobs/{jobId}/cancel`.
+- Then the job status becomes `cancelled`.
+- And queued work stops.
+- And active FFmpeg child processes are terminated.
+
+### LVT-RUN-006 Restores recent jobs after restart
+
+- Given a job has been written to the local JSON job registry.
+- When the local service restarts.
+- Then `GET /api/jobs` returns the restored job summary.
+
+### LVT-RUN-007 Falls back when default port is occupied
+
+- Given port `7860` is already in use.
+- When `start.bat` starts the local service.
+- Then the service selects the next available port.
+- And the opened browser URL uses the selected port.
+
+### LVT-RUN-008 Cleans up child processes on shutdown
+
+- Given one or more FFmpeg child processes are active.
+- When the local service receives a shutdown signal.
+- Then it attempts graceful termination.
+- And it force-kills any process that remains alive after the grace period.
 
 ## 5. Reports
 
@@ -171,3 +237,24 @@
 - When the user clicks pick file.
 - Then the UI shows a non-blocking error.
 - And the manual input remains editable.
+
+### LVT-UI-005 Displays recent jobs
+
+- Given `GET /api/jobs` returns recent job summaries.
+- When the page loads.
+- Then the UI displays the recent jobs list.
+- And selecting a job loads its status and outputs.
+
+### LVT-UI-006 Cancels a running job from the page
+
+- Given a job is running.
+- When the user clicks cancel.
+- Then the UI calls `POST /api/jobs/{jobId}/cancel`.
+- And the status panel displays `cancelled`.
+
+### LVT-UI-007 Shows long-video and disk-space warnings
+
+- Given the API reports a long-video warning or disk-space warning.
+- When the user attempts to start the job.
+- Then the UI shows the warning clearly.
+- And the user must explicitly confirm before retrying with confirmation flags.
