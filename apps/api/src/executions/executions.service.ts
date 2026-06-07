@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 
 import { ToolsService, type Tool } from '../tools/tools.service';
 
@@ -20,6 +27,7 @@ export interface ExecutionResult {
 }
 
 type Fetcher = typeof fetch;
+export const FETCH_CLIENT = 'FETCH_CLIENT';
 
 @Injectable()
 export class ExecutionsService {
@@ -28,6 +36,8 @@ export class ExecutionsService {
 
   constructor(
     private readonly toolsService: ToolsService,
+    @Optional()
+    @Inject(FETCH_CLIENT)
     private readonly fetcher: Fetcher = fetch,
   ) {}
 

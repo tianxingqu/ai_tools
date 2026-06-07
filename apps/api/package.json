@@ -2,11 +2,11 @@
   "name": "@ai-tools/api",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
-    "dev": "nest start --watch",
+    "dev": "pnpm --filter @ai-tools/shared build && nest start --watch",
     "test": "vitest run",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit && nest build"
   },
   "dependencies": {
     "@ai-tools/shared": "workspace:*",

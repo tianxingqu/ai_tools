@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { CatalogDatabase } from '../database/catalog-database';
 
 export interface Category {
@@ -24,7 +24,11 @@ export interface CategoryInput {
 
 @Injectable()
 export class CategoriesService {
-  constructor(public readonly database = new CatalogDatabase(':memory:')) {}
+  constructor(
+    @Optional()
+    @Inject(CatalogDatabase)
+    public readonly database = new CatalogDatabase(':memory:'),
+  ) {}
 
   listPublic() {
     return this.database
