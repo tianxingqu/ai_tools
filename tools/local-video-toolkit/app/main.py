@@ -2,6 +2,7 @@ import os
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Thread
 from typing import Any, Dict, Optional
 from uuid import uuid4
 
@@ -9,6 +10,7 @@ from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.executor import ProcessRegistry, run_video_job
 from app.job_store import JobStore
 from app.schemas import JobRequest, validate_job_request
 
@@ -35,7 +37,7 @@ def build_job(payload: Dict[str, Any]) -> Dict[str, Any]:
         "frameIntervalSeconds": payload["frameIntervalSeconds"],
         "concatSegments": bool(payload.get("concatSegments", False)),
         "progress": 0,
-        "message": "Job queued. Execution worker is pending.",
+        "message": "Job queued",
     }
 
 
@@ -49,6 +51,7 @@ def parse_job_request(payload: Dict[str, Any]) -> JobRequest:
 def create_app(job_store_path: Optional[Path] = None) -> FastAPI:
     app = FastAPI(title="Local Video Toolkit", version="0.1.0")
     store = JobStore(job_store_path or DEFAULT_STORE_PATH)
+    registry = ProcessRegistry()
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -81,10 +84,12 @@ def create_app(job_store_path: Optional[Path] = None) -> FastAPI:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
         job = store.upsert(build_job(payload))
+        Thread(target=run_video_job, args=(job, store, registry), daemon=True).start()
         return job
 
     @app.post("/api/jobs/{job_id}/cancel")
     def cancel_job(job_id: str) -> Dict[str, Any]:
+        registry.terminate(job_id)
         job = store.cancel(job_id)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
