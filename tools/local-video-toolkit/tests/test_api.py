@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.schemas import JobRequest, validate_job_request
+from app.schemas import EditJobRequest, JobRequest, validate_edit_job_request, validate_job_request
 
 
 def test_validate_job_rejects_missing_input(tmp_path):
@@ -115,3 +115,73 @@ def test_create_job_rejects_invalid_payload(tmp_path):
 
     assert response.status_code == 400
     assert "Input file does not exist" in response.json()["detail"]
+
+
+def test_validate_edit_job_rejects_missing_input(tmp_path):
+    request = EditJobRequest(
+        inputPath=str(tmp_path / "missing.mp4"),
+        outputDir=str(tmp_path / "out"),
+        preset="quick_shrink",
+        analysisIntervalSeconds=1,
+        staticSpeed=16,
+        motionSpeed=6,
+        preserveContextSeconds=3,
+        enableOcr=False,
+    )
+
+    with pytest.raises(ValueError, match="Input file does not exist"):
+        validate_edit_job_request(request, ocr_available=False, opencv_available=True)
+
+
+def test_validate_edit_job_rejects_unsupported_preset(tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"fake")
+    request = EditJobRequest(
+        inputPath=str(source),
+        outputDir=str(tmp_path / "out"),
+        preset="unknown",
+        analysisIntervalSeconds=1,
+        staticSpeed=16,
+        motionSpeed=6,
+        preserveContextSeconds=3,
+        enableOcr=False,
+    )
+
+    with pytest.raises(ValueError, match="Preset must be one of"):
+        validate_edit_job_request(request, ocr_available=False, opencv_available=True)
+
+
+def test_validate_edit_job_rejects_ocr_when_unavailable(tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"fake")
+    request = EditJobRequest(
+        inputPath=str(source),
+        outputDir=str(tmp_path / "out"),
+        preset="codex_workflow",
+        analysisIntervalSeconds=1,
+        staticSpeed=16,
+        motionSpeed=6,
+        preserveContextSeconds=3,
+        enableOcr=True,
+    )
+
+    with pytest.raises(ValueError, match="OCR is not available"):
+        validate_edit_job_request(request, ocr_available=False, opencv_available=True)
+
+
+def test_validate_edit_job_accepts_valid_request(tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"fake")
+    request = EditJobRequest(
+        inputPath=str(source),
+        outputDir=str(tmp_path / "out"),
+        preset="codex_workflow",
+        analysisIntervalSeconds=1,
+        staticSpeed=16,
+        motionSpeed=6,
+        preserveContextSeconds=3,
+        enableOcr=False,
+    )
+
+    validate_edit_job_request(request, ocr_available=False, opencv_available=True)
+    assert Path(request.outputDir).exists()

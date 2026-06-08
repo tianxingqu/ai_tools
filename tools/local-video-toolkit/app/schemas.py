@@ -56,3 +56,58 @@ def validate_job_request(
     finally:
         if probe_file.exists():
             probe_file.unlink()
+
+
+EDIT_PRESETS = {"quick_shrink", "codex_workflow"}
+
+
+@dataclass
+class EditJobRequest:
+    inputPath: str
+    outputDir: str
+    preset: str
+    analysisIntervalSeconds: float
+    staticSpeed: float
+    motionSpeed: float
+    preserveContextSeconds: float
+    enableOcr: bool = False
+
+
+def validate_edit_job_request(
+    request: EditJobRequest,
+    ocr_available: bool,
+    opencv_available: bool,
+) -> None:
+    input_path = Path(request.inputPath)
+    if not input_path.exists() or not input_path.is_file():
+        raise ValueError("Input file does not exist")
+
+    if request.preset not in EDIT_PRESETS:
+        allowed = ", ".join(sorted(EDIT_PRESETS))
+        raise ValueError(f"Preset must be one of: {allowed}")
+
+    if request.analysisIntervalSeconds <= 0:
+        raise ValueError("Analysis interval must be greater than 0")
+
+    if request.staticSpeed < 1 or request.motionSpeed < 1:
+        raise ValueError("Speed values must be greater than or equal to 1")
+
+    if request.preserveContextSeconds < 0:
+        raise ValueError("Preserve context seconds must be greater than or equal to 0")
+
+    if not opencv_available:
+        raise ValueError("OpenCV is not available")
+
+    if request.enableOcr and not ocr_available:
+        raise ValueError("OCR is not available")
+
+    output_dir = Path(request.outputDir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    probe_file = output_dir / ".write-test"
+    try:
+        probe_file.write_text("ok", encoding="utf-8")
+    except OSError as error:
+        raise ValueError("Output directory is not writable") from error
+    finally:
+        if probe_file.exists():
+            probe_file.unlink()
