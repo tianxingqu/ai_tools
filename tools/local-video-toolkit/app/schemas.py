@@ -102,12 +102,17 @@ def validate_edit_job_request(
         raise ValueError("OCR is not available")
 
     output_dir = Path(request.outputDir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    probe_file = output_dir / ".write-test"
+    probe_file = None
     try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        probe_file = output_dir / ".write-test"
         probe_file.write_text("ok", encoding="utf-8")
     except OSError as error:
         raise ValueError("Output directory is not writable") from error
     finally:
-        if probe_file.exists():
-            probe_file.unlink()
+        if probe_file is not None:
+            try:
+                if probe_file.exists():
+                    probe_file.unlink()
+            except OSError:
+                pass

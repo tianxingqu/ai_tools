@@ -169,6 +169,26 @@ def test_validate_edit_job_rejects_ocr_when_unavailable(tmp_path):
         validate_edit_job_request(request, ocr_available=False, opencv_available=True)
 
 
+def test_validate_edit_job_rejects_output_dir_that_is_file(tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"fake")
+    output_file = tmp_path / "output-file"
+    output_file.write_text("not a directory", encoding="utf-8")
+    request = EditJobRequest(
+        inputPath=str(source),
+        outputDir=str(output_file),
+        preset="codex_workflow",
+        analysisIntervalSeconds=1,
+        staticSpeed=16,
+        motionSpeed=6,
+        preserveContextSeconds=3,
+        enableOcr=False,
+    )
+
+    with pytest.raises(ValueError, match="Output directory is not writable"):
+        validate_edit_job_request(request, ocr_available=False, opencv_available=True)
+
+
 def test_validate_edit_job_accepts_valid_request(tmp_path):
     source = tmp_path / "source.mp4"
     source.write_bytes(b"fake")
