@@ -1,4 +1,5 @@
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +30,11 @@ class EditPlan:
 def validate_edit_plan(plan: EditPlan) -> None:
     previous_end = None
     for item in sorted(plan.items, key=lambda value: value.start):
+        for field_name in ("start", "end", "speed", "confidence"):
+            if not math.isfinite(getattr(item, field_name)):
+                raise ValueError(f"Plan item {field_name} must be finite")
+        if item.start < 0:
+            raise ValueError("Plan item start must be greater than or equal to 0")
         if item.end <= item.start:
             raise ValueError("Plan item end must be greater than start")
         if item.action not in ALLOWED_ACTIONS:
@@ -56,5 +62,5 @@ def write_edit_plan(output_dir: Path, plan: EditPlan) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / "edit-plan.json"
     payload = asdict(plan)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     return path
