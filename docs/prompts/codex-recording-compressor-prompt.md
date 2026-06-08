@@ -1,36 +1,36 @@
-# Codex Recording Compressor Prompt
+# Codex 录屏压缩器提示词
 
-Build a local-first video processing feature for AI Tools Lab called Codex Recording Compressor.
+为 AI Tools Lab 构建一个本地优先的视频处理功能，名称为 Codex 录屏压缩器。
 
-The feature processes long development/Codex screen recordings on the user's own machine. It should reduce unhelpful waiting time while preserving human decisions, prompts, errors, tests, and important UI transitions. The first version must not depend on AI model calls or remote server processing.
+这个功能用于在用户自己的电脑上处理较长的开发过程录屏或 Codex 工作流录屏。它应该减少无价值等待时间，同时保留人类决策、提示词输入、错误、测试结果和重要界面变化。第一版不得依赖 AI 模型调用，也不得依赖远程服务器处理。
 
-Primary goals:
+主要目标：
 
-- Accept a local source recording and output directory.
-- Analyze the video locally with FFmpeg and OpenCV.
-- Detect low-value periods such as static screens, long waits, repeated frames, and long command execution periods.
-- Preserve or lightly speed up high-value periods such as user typing, visible UI changes, failures, test results, and browser verification.
-- Generate an editable timeline plan before final export.
-- Export a compressed review video with FFmpeg.
-- Write machine-readable and human-readable reports that map every generated segment back to the original video timeline.
+- 接收本地源录屏和输出目录。
+- 使用 FFmpeg 和 OpenCV 在本地分析视频。
+- 检测低价值时间段，例如静止画面、长时间等待、重复帧、长时间命令执行过程。
+- 保留或轻微加速高价值时间段，例如用户输入、明显界面变化、失败信息、测试结果、浏览器验证。
+- 在最终导出前生成可编辑的时间线方案。
+- 使用 FFmpeg 导出压缩后的复盘视频。
+- 写入机器可读和人类可读的报告，并让每个生成片段都能映射回原始视频时间线。
 
-First-version rules:
+第一版规则：
 
-- OpenCV is required for frame difference and motion/change analysis.
-- OCR is optional and disabled by default.
-- PaddleOCR may be added later as an optional analyzer for error keywords, test results, titles, and terminal text.
-- The feature must work without reading Codex internal logs.
-- The feature must work as a local tool. The platform may launch and document it, but the server must not process uploaded videos.
+- OpenCV 是必需依赖，用于帧差异和画面运动/变化分析。
+- OCR 是可选能力，默认关闭。
+- 后续可以把 PaddleOCR 作为可选分析器，用于识别错误关键词、测试结果、标题和终端文字。
+- 该功能不得依赖读取 Codex 内部日志。
+- 该功能必须作为本地工具运行。平台可以负责启动和说明，但服务器不得上传或处理视频。
 
-Preset rules:
+预制规则：
 
-1. Quick shrink mode: no content recognition, only static-frame compression, motion-based speed changes, and optional global speed-up.
-2. Codex workflow mode: preserve user-input-like visual changes and important transitions; accelerate static waiting, dependency installation, test running, and repeated log output.
+1. 快速缩短模式：不做内容识别，只做静止帧压缩、基于画面运动的变速，以及可选整体加速。
+2. Codex 工作流模式：保留类似用户输入的画面变化和重要转场；加速静止等待、依赖安装、测试运行和重复日志输出。
 
-Future modes:
+未来模式：
 
-- Highlight detection mode.
-- Knowledge slicing mode.
-- Event-triggered recording mode that records at higher fidelity only when keyboard, mouse, window, or terminal events are active.
+- 精彩片段识别模式。
+- 知识切片模式。
+- 事件触发录屏模式：只有键盘、鼠标、窗口或终端事件活跃时才以更高质量录制。
 
-The implementation must be production-minded rather than demo-only: clear boundaries, testable rule logic, deterministic outputs, resumable reports where practical, and no shell-interpolated FFmpeg commands.
+实现必须按工程产品而不是演示脚本来做：边界清晰、规则逻辑可测试、输出确定、报告在可行时可复用，并且 FFmpeg 命令不得使用 shell 字符串拼接。

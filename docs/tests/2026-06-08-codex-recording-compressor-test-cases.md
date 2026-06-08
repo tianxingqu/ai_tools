@@ -1,198 +1,198 @@
-# Codex Recording Compressor Test Cases
+# Codex 录屏压缩器测试用例
 
-## 1. Job Validation
+## 1. 任务校验
 
-### CRC-JOB-001 Rejects missing input video
+### CRC-JOB-001 拒绝缺失的输入视频
 
-- Given `inputPath` points to a file that does not exist.
-- When the user creates an edit job.
-- Then the API returns `400`.
-- And no analysis or FFmpeg command is started.
+- 假设 `inputPath` 指向一个不存在的文件。
+- 当用户创建剪辑任务。
+- 那么 API 返回 `400`。
+- 并且不会启动任何分析或 FFmpeg 命令。
 
-### CRC-JOB-002 Rejects unsupported preset
+### CRC-JOB-002 拒绝不支持的预制模式
 
-- Given `preset` is not `quick_shrink` or `codex_workflow`.
-- When the user creates an edit job.
-- Then the API returns `400`.
-- And the error lists allowed presets.
+- 假设 `preset` 不是 `quick_shrink` 或 `codex_workflow`。
+- 当用户创建剪辑任务。
+- 那么 API 返回 `400`。
+- 并且错误信息列出允许的预制模式。
 
-### CRC-JOB-003 Rejects invalid speed settings
+### CRC-JOB-003 拒绝无效的速度设置
 
-- Given `staticSpeed` is less than `1`.
-- Or `motionSpeed` is less than `1`.
-- When the user creates an edit job.
-- Then the API returns `400`.
-- And the error explains the valid range.
+- 假设 `staticSpeed` 小于 `1`。
+- 或者 `motionSpeed` 小于 `1`。
+- 当用户创建剪辑任务。
+- 那么 API 返回 `400`。
+- 并且错误信息说明有效范围。
 
-### CRC-JOB-004 Rejects OCR when OCR dependencies are unavailable
+### CRC-JOB-004 OCR 依赖不可用时拒绝启用 OCR
 
-- Given `enableOcr` is `true`.
-- And OCR dependencies are not installed.
-- When the user creates an edit job.
-- Then the API returns a controlled validation error.
-- And the user can retry with OCR disabled.
+- 假设 `enableOcr` 是 `true`。
+- 并且 OCR 依赖未安装。
+- 当用户创建剪辑任务。
+- 那么 API 返回受控的校验错误。
+- 并且用户可以关闭 OCR 后重试。
 
-## 2. Visual Analysis
+## 2. 视觉分析
 
-### CRC-ANALYZE-001 Classifies static frames
+### CRC-ANALYZE-001 识别静止帧
 
-- Given a synthetic frame-feature sequence with near-zero differences.
-- When the analyzer groups timeline blocks.
-- Then it creates a static block.
-- And the block includes start time, end time, and confidence.
+- 假设有一个近似零差异的合成帧特征序列。
+- 当分析器聚合时间线区块。
+- 那么它会创建一个静止区块。
+- 并且该区块包含开始时间、结束时间和置信度。
 
-### CRC-ANALYZE-002 Classifies major transitions
+### CRC-ANALYZE-002 识别大幅转场
 
-- Given a synthetic sequence with a large frame difference spike.
-- When timeline blocks are generated.
-- Then the spike is marked as a transition.
-- And context windows can be preserved around it.
+- 假设有一个包含大幅帧差异峰值的合成序列。
+- 当生成时间线区块。
+- 那么该峰值会被标记为转场。
+- 并且可以在它前后保留上下文窗口。
 
-### CRC-ANALYZE-003 Classifies continuous log-like motion
+### CRC-ANALYZE-003 识别连续日志类运动
 
-- Given a sequence with steady full-screen vertical movement.
-- When Codex workflow analysis runs.
-- Then the block is classified as continuous motion.
-- And it is eligible for speed-up.
+- 假设有一个稳定全屏垂直移动的序列。
+- 当运行 Codex 工作流分析。
+- 那么该区块会被识别为连续运动。
+- 并且符合加速条件。
 
-### CRC-ANALYZE-004 Classifies localized input-like changes
+### CRC-ANALYZE-004 识别类似输入的局部变化
 
-- Given a sequence where only a small text-input-like region changes repeatedly.
-- When Codex workflow analysis runs.
-- Then the block is classified as localized input activity.
-- And it is eligible for normal-speed preservation.
+- 假设有一个只有小范围文本输入区域反复变化的序列。
+- 当运行 Codex 工作流分析。
+- 那么该区块会被识别为局部输入活动。
+- 并且符合正常速度保留条件。
 
-## 3. Rule Engine
+## 3. 规则引擎
 
-### CRC-RULE-001 Quick shrink accelerates static periods
+### CRC-RULE-001 快速缩短会加速静止时间段
 
-- Given a static block longer than the configured threshold.
-- When quick shrink rules are applied.
-- Then the resulting edit item uses `speed_up` or `collapse`.
-- And the speed matches the configured static speed.
+- 假设一个静止区块超过配置阈值。
+- 当应用快速缩短规则。
+- 那么生成的剪辑项会使用 `speed_up` 或 `collapse`。
+- 并且速度匹配配置的静止加速倍数。
 
-### CRC-RULE-002 Quick shrink preserves major transitions
+### CRC-RULE-002 快速缩短会保留大幅转场
 
-- Given a major transition block.
-- When quick shrink rules are applied.
-- Then the resulting edit plan keeps a context window around the transition.
+- 假设存在一个大幅转场区块。
+- 当应用快速缩短规则。
+- 那么生成的剪辑方案会保留转场前后的上下文窗口。
 
-### CRC-RULE-003 Codex workflow preserves input activity
+### CRC-RULE-003 Codex 工作流会保留输入活动
 
-- Given a localized input activity block.
-- When Codex workflow rules are applied.
-- Then the resulting edit item uses `keep`.
-- And the speed is `1.0` or another configured near-normal value.
+- 假设存在一个局部输入活动区块。
+- 当应用 Codex 工作流规则。
+- 那么生成的剪辑项会使用 `keep`。
+- 并且速度是 `1.0` 或其他配置的近似正常速度。
 
-### CRC-RULE-004 Codex workflow accelerates command-output motion
+### CRC-RULE-004 Codex 工作流会加速命令输出运动
 
-- Given a continuous log-like motion block.
-- When Codex workflow rules are applied.
-- Then the resulting edit item uses `speed_up`.
-- And the speed is the configured motion speed.
+- 假设存在一个连续日志类运动区块。
+- 当应用 Codex 工作流规则。
+- 那么生成的剪辑项会使用 `speed_up`。
+- 并且速度是配置的运动加速倍数。
 
-### CRC-RULE-005 Avoids aggressive dropping by default
+### CRC-RULE-005 默认避免激进删除
 
-- Given a low-confidence block.
-- When default rules are applied.
-- Then the action is not `drop`.
-- And the plan uses `keep`, `speed_up`, or `collapse`.
+- 假设存在一个低置信度区块。
+- 当应用默认规则。
+- 那么动作不是 `drop`。
+- 并且方案会使用 `keep`、`speed_up` 或 `collapse`。
 
-## 4. Edit Plan
+## 4. 剪辑方案
 
-### CRC-PLAN-001 Writes valid edit-plan JSON
+### CRC-PLAN-001 写入有效的剪辑方案 JSON
 
-- Given a completed analysis job.
-- When the edit plan is written.
-- Then `edit-plan.json` exists.
-- And each item includes start, end, action, speed, reason, and confidence.
+- 假设分析任务已完成。
+- 当剪辑方案被写入。
+- 那么 `edit-plan.json` 存在。
+- 并且每个条目都包含 start、end、action、speed、reason 和 confidence。
 
-### CRC-PLAN-002 Rejects overlapping plan items
+### CRC-PLAN-002 拒绝重叠的方案条目
 
-- Given two plan items with overlapping time ranges.
-- When the plan is validated.
-- Then validation fails.
-- And export does not start.
+- 假设两个方案条目的时间范围重叠。
+- 当校验方案。
+- 那么校验失败。
+- 并且不会开始导出。
 
-### CRC-PLAN-003 Rejects invalid time ranges
+### CRC-PLAN-003 拒绝无效时间范围
 
-- Given a plan item where `end` is less than or equal to `start`.
-- When the plan is validated.
-- Then validation fails.
+- 假设一个方案条目的 `end` 小于或等于 `start`。
+- 当校验方案。
+- 那么校验失败。
 
-### CRC-PLAN-004 Estimates output duration
+### CRC-PLAN-004 估算输出时长
 
-- Given a mixed plan with keep and speed-up items.
-- When output duration is estimated.
-- Then the estimate accounts for item speeds.
+- 假设存在一个混合了保留和加速条目的方案。
+- 当估算输出时长。
+- 那么估算会考虑每个条目的速度。
 
-## 5. Export
+## 5. 导出
 
-### CRC-EXPORT-001 Builds FFmpeg commands with argument lists
+### CRC-EXPORT-001 使用参数列表构建 FFmpeg 命令
 
-- Given a valid edit plan and Windows paths with spaces.
-- When export commands are built.
-- Then each command is represented as an argument list.
-- And paths are not shell-interpolated strings.
+- 假设有一个有效剪辑方案，以及包含空格的 Windows 路径。
+- 当构建导出命令。
+- 那么每条命令都以参数列表表示。
+- 并且路径不会被拼接进 shell 字符串。
 
-### CRC-EXPORT-002 Exports mixed-speed segments
+### CRC-EXPORT-002 导出混合速度片段
 
-- Given an edit plan with keep and speed-up items.
-- When export runs successfully.
-- Then the output MP4 is written.
-- And the report lists original and output time ranges.
+- 假设剪辑方案包含保留和加速条目。
+- 当导出成功运行。
+- 那么输出 MP4 会被写入。
+- 并且报告会列出原始时间范围和输出时间范围。
 
-### CRC-EXPORT-003 Preserves original timestamp mapping
+### CRC-EXPORT-003 保留原始时间戳映射
 
-- Given a completed export.
-- When `report.json` is inspected.
-- Then every output segment maps back to its original start and end time.
+- 假设导出已完成。
+- 当检查 `report.json`。
+- 那么每个输出片段都能映射回它的原始开始和结束时间。
 
-### CRC-EXPORT-004 Keeps edit plan after export failure
+### CRC-EXPORT-004 导出失败后保留剪辑方案
 
-- Given analysis succeeds.
-- And FFmpeg export fails.
-- When the job finishes.
-- Then job status is `failed`.
-- And `edit-plan.json` remains available for inspection.
+- 假设分析成功。
+- 并且 FFmpeg 导出失败。
+- 当任务结束。
+- 那么任务状态是 `failed`。
+- 并且 `edit-plan.json` 仍可用于检查。
 
-## 6. API And UI
+## 6. API 和 UI
 
-### CRC-API-001 Creates edit job
+### CRC-API-001 创建剪辑任务
 
-- Given valid settings.
-- When `POST /api/edit-jobs` is called.
-- Then the API returns `202`.
-- And the response includes a job id.
+- 假设设置有效。
+- 当调用 `POST /api/edit-jobs`。
+- 那么 API 返回 `202`。
+- 并且响应包含任务 id。
 
-### CRC-API-002 Returns edit job progress
+### CRC-API-002 返回剪辑任务进度
 
-- Given an edit job is running.
-- When `GET /api/edit-jobs/{jobId}` is called.
-- Then the response includes status, stage, progress, logs, and output paths.
+- 假设剪辑任务正在运行。
+- 当调用 `GET /api/edit-jobs/{jobId}`。
+- 那么响应包含状态、阶段、进度、日志和输出路径。
 
-### CRC-API-003 Cancels edit job
+### CRC-API-003 取消剪辑任务
 
-- Given an edit job is analyzing or exporting.
-- When `POST /api/edit-jobs/{jobId}/cancel` is called.
-- Then the job is marked `cancelled`.
-- And active FFmpeg child processes are terminated.
+- 假设剪辑任务正在分析或导出。
+- 当调用 `POST /api/edit-jobs/{jobId}/cancel`。
+- 那么任务会被标记为 `cancelled`。
+- 并且活跃的 FFmpeg 子进程会被终止。
 
-### CRC-UI-001 Shows preset selector
+### CRC-UI-001 显示预制模式选择器
 
-- Given the local page is opened.
-- When the user selects the edit workflow.
-- Then the page shows quick shrink and Codex workflow presets.
+- 假设本地页面已打开。
+- 当用户选择剪辑工作流。
+- 那么页面显示快速缩短和 Codex 工作流两个预制模式。
 
-### CRC-UI-002 Shows generated timeline rows
+### CRC-UI-002 显示生成的时间线行
 
-- Given analysis has completed.
-- When the user opens the job result.
-- Then the UI shows original time range, action, speed, reason, and estimated output duration per row.
+- 假设分析已完成。
+- 当用户打开任务结果。
+- 那么 UI 显示每行的原始时间范围、动作、速度、原因和预计输出时长。
 
-### CRC-UI-003 Starts export from generated plan
+### CRC-UI-003 从生成的方案开始导出
 
-- Given a valid generated plan exists.
-- When the user clicks export.
-- Then the UI calls the export endpoint.
-- And progress updates until success or failure.
+- 假设存在一个有效的生成方案。
+- 当用户点击导出。
+- 那么 UI 调用导出接口。
+- 并且进度会持续更新，直到成功或失败。

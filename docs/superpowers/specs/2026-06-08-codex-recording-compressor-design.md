@@ -1,84 +1,84 @@
-# Codex Recording Compressor Design
+# Codex 录屏压缩器设计文档
 
-## 1. Purpose
+## 1. 目标
 
-Codex Recording Compressor is a local-first video processing feature for long development and Codex workflow recordings. Its job is to shorten low-value waiting time while keeping the parts a human or AI reviewer needs to understand the work.
+Codex 录屏压缩器是一个本地优先的视频处理功能，面向较长的开发过程录屏和 Codex 工作流录屏。它的目标是缩短低价值等待时间，同时保留人类或 AI 复盘时真正需要理解的部分。
 
-The first version is not a full AI editor. It creates a deterministic edit plan from visual analysis and exports a compressed review video. AI-based understanding, OCR, highlight detection, and knowledge slicing can build on this timeline later.
+第一版不是完整的 AI 剪辑器。它会基于视觉分析生成确定性的剪辑方案，并导出压缩后的复盘视频。后续的 AI 理解、OCR、精彩片段识别和知识切片都可以建立在这条时间线之上。
 
-## 2. Product Position
+## 2. 产品定位
 
-This feature extends `tools/local-video-toolkit`.
+该功能扩展现有的 `tools/local-video-toolkit`。
 
-AI Tools Lab remains the catalog, launch, and documentation platform. Heavy media processing stays on the user's local machine. The server must not receive large video uploads or run FFmpeg jobs for this feature.
+AI Tools Lab 仍然作为工具目录、启动入口和说明平台。重型媒体处理继续在用户本机运行。服务器不得接收大视频上传，也不得为该功能运行 FFmpeg 任务。
 
-## 3. First-Version Scope
+## 3. 第一版范围
 
-### In Scope
+### 范围内
 
-- Add a rule-based compression workflow for existing local recordings.
-- Support two preset modes:
-  - quick shrink,
-  - Codex workflow.
-- Use FFmpeg/FFprobe for probing, segment extraction, speed changes, and final export.
-- Use OpenCV for frame analysis.
-- Detect:
-  - static or near-static periods,
-  - repeated frames,
-  - large visual transitions,
-  - continuous scrolling or log movement,
-  - localized changes that look like typing or input activity.
-- Generate an editable timeline plan before export.
-- Export a compressed MP4.
-- Write `timeline.json`, `edit-plan.json`, `report.json`, and `report.md`.
-- Keep every output segment mapped to the original source timeline.
-- Show progress in the local page by analysis/export stage.
+- 为已有本地录屏增加基于规则的压缩工作流。
+- 支持两种预制模式：
+  - 快速缩短，
+  - Codex 工作流。
+- 使用 FFmpeg/FFprobe 做探测、片段截取、变速和最终导出。
+- 使用 OpenCV 做帧分析。
+- 检测：
+  - 静止或近似静止的时间段，
+  - 重复帧，
+  - 大幅画面转场，
+  - 连续滚动或日志移动，
+  - 类似输入行为的局部变化。
+- 在导出前生成可编辑的时间线方案。
+- 导出压缩后的 MP4。
+- 写入 `timeline.json`、`edit-plan.json`、`report.json` 和 `report.md`。
+- 保证每个输出片段都能映射回原始视频时间线。
+- 在本地页面按分析/导出阶段显示进度。
 
-### Out of Scope For First Version
+### 第一版范围外
 
-- Required OCR.
-- Required AI model calls.
-- Codex internal event-log integration.
-- Native screen recording.
-- Keyboard/mouse event recording.
-- Multi-track timeline editing.
-- Cloud processing.
-- Public user publishing changes in the platform.
+- 强制 OCR。
+- 强制 AI 模型调用。
+- Codex 内部事件日志集成。
+- 原生屏幕录制。
+- 键盘/鼠标事件录制。
+- 多轨时间线编辑。
+- 云端处理。
+- 平台公共用户发布能力改动。
 
-## 4. Preset Rules
+## 4. 预制规则
 
-### Quick Shrink
+### 快速缩短
 
-Quick shrink does not attempt to understand content. It only reduces time based on visual redundancy.
+快速缩短不尝试理解内容，只基于视觉冗余减少时长。
 
-Default behavior:
+默认行为：
 
-- Static periods longer than a threshold: speed up strongly or collapse to a short hold.
-- Low-motion periods: speed up moderately.
-- High-motion periods: keep closer to normal speed.
-- Major scene changes: preserve a short context window around the change.
+- 静止时间超过阈值：强加速，或压缩为短暂停留画面。
+- 低运动时间段：中等加速。
+- 高运动时间段：尽量接近正常速度保留。
+- 大幅场景变化：保留变化前后的短上下文。
 
-This mode is useful when the user wants a smaller video for later AI review, without paying the cost of OCR or semantic analysis.
+该模式适合用户想先得到一个更短的视频，再交给 AI 做后续复盘，并且不想承担 OCR 或语义分析成本的场景。
 
-### Codex Workflow
+### Codex 工作流
 
-Codex workflow assumes the recording shows an AI coding session, terminal commands, browser verification, and user prompt entry.
+Codex 工作流假设录屏内容包含 AI 编程会话、终端命令、浏览器验证和用户提示词输入。
 
-Default behavior:
+默认行为：
 
-- User-input-like localized changes: keep at `1x` or `1.25x`.
-- Long static waits: speed up `12x` to `20x`, or collapse to a configurable hold.
-- Continuous logs or scrolling: speed up `4x` to `8x`.
-- Major UI transitions: keep a context window before and after the transition.
-- Possible failures or result screens: preserve more context, even without OCR, based on abrupt layout changes and terminal stop points.
+- 类似用户输入的局部变化：以 `1x` 或 `1.25x` 保留。
+- 长时间静止等待：加速 `12x` 到 `20x`，或压缩为可配置的短暂停留。
+- 连续日志或滚动：加速 `4x` 到 `8x`。
+- 大幅界面转场：保留转场前后的上下文窗口。
+- 可能的失败或结果页面：即使没有 OCR，也根据突然布局变化和终端停止点保留更多上下文。
 
-This mode is optimized for "let AI or a human quickly understand what happened in the development session."
+该模式优化目标是：让 AI 或人类快速理解一次开发会话到底发生了什么。
 
-## 5. Architecture
+## 5. 架构
 
-The feature should add a new processing pipeline beside the existing split/frame/concat job flow.
+该功能应在现有拆分/抽帧/合并任务流旁边新增一条处理管线。
 
-Suggested modules:
+建议模块：
 
 ```text
 tools/local-video-toolkit/app/
@@ -90,39 +90,39 @@ tools/local-video-toolkit/app/
   executor.py
 ```
 
-Responsibilities:
+职责：
 
-- `video_analyzer.py`: samples frames and computes visual features with OpenCV.
-- `edit_rules.py`: converts visual features into timeline decisions for each preset.
-- `edit_plan.py`: stores, validates, and serializes the generated edit plan.
-- `edit_exporter.py`: converts the edit plan into FFmpeg commands and exports the final video.
-- `executor.py`: coordinates the job lifecycle, progress updates, cancellation, and reports.
+- `video_analyzer.py`：采样视频帧，并用 OpenCV 计算视觉特征。
+- `edit_rules.py`：把视觉特征按预制模式转换成时间线决策。
+- `edit_plan.py`：存储、校验并序列化生成的剪辑方案。
+- `edit_exporter.py`：把剪辑方案转换成 FFmpeg 命令，并导出最终视频。
+- `executor.py`：协调任务生命周期、进度更新、取消和报告写入。
 
-OpenCV must be isolated behind a small analyzer interface so tests can provide fake frame features without loading real videos.
+OpenCV 必须封装在一个小的分析器接口之后，这样测试可以提供假的帧特征，而不需要加载真实视频。
 
-## 6. Data Flow
+## 6. 数据流
 
-1. User selects source video and output directory.
-2. User selects preset mode and tuning parameters.
-3. API creates a local job.
-4. FFprobe reads source metadata.
-5. FFmpeg or OpenCV sampling extracts frames at a configurable analysis interval.
-6. OpenCV computes frame-difference and region-change metrics.
-7. Rule engine groups metrics into timeline blocks.
-8. Rule engine assigns each block:
-   - action,
-   - speed,
-   - reason,
-   - confidence,
-   - original start/end time.
-9. Local page displays the generated edit plan.
-10. User exports the compressed video.
-11. FFmpeg renders the selected plan.
-12. Reports are written to the output directory.
+1. 用户选择源视频和输出目录。
+2. 用户选择预制模式和调参项。
+3. API 创建本地任务。
+4. FFprobe 读取源视频元数据。
+5. FFmpeg 或 OpenCV 按可配置分析间隔采样帧。
+6. OpenCV 计算帧差异和区域变化指标。
+7. 规则引擎把指标聚合成时间线区块。
+8. 规则引擎为每个区块分配：
+   - 动作，
+   - 速度，
+   - 原因，
+   - 置信度，
+   - 原始开始/结束时间。
+9. 本地页面展示生成的剪辑方案。
+10. 用户导出压缩视频。
+11. FFmpeg 按选中的方案渲染视频。
+12. 报告写入输出目录。
 
-## 7. Edit Plan Format
+## 7. 剪辑方案格式
 
-Example `edit-plan.json`:
+`edit-plan.json` 示例：
 
 ```json
 {
@@ -150,24 +150,24 @@ Example `edit-plan.json`:
 }
 ```
 
-Allowed actions:
+允许的动作：
 
 - `keep`
 - `speed_up`
 - `collapse`
 - `drop`
 
-The first version should avoid aggressive `drop` by default. `collapse` is safer because it keeps a short visual hint that time passed.
+第一版默认应避免激进的 `drop`。`collapse` 更安全，因为它会保留一个短暂画面，提示这里有时间经过。
 
-## 8. API Shape
+## 8. API 形态
 
-Extend the local API, not the central platform API.
+扩展本地 API，而不是中心平台 API。
 
 ### `POST /api/edit-jobs`
 
-Creates an analysis/export job.
+创建分析/导出任务。
 
-Request:
+请求：
 
 ```json
 {
@@ -184,80 +184,80 @@ Request:
 
 ### `GET /api/edit-jobs/{jobId}`
 
-Returns status, progress, current stage, logs, generated plan path, and output paths.
+返回状态、进度、当前阶段、日志、生成的方案路径和输出路径。
 
 ### `POST /api/edit-jobs/{jobId}/export`
 
-Exports or re-exports the current edit plan.
+导出或重新导出当前剪辑方案。
 
 ### `POST /api/edit-jobs/{jobId}/cancel`
 
-Cancels analysis or export and stops active FFmpeg child processes.
+取消分析或导出，并停止活跃的 FFmpeg 子进程。
 
-## 9. UI Requirements
+## 9. UI 要求
 
-The local page should expose this as a separate workflow tab or mode:
+本地页面应把该能力作为独立工作流标签页或模式暴露出来：
 
-- source video picker/manual path,
-- output directory picker/manual path,
-- preset selector,
-- tuning controls,
-- start analysis button,
-- progress panel,
-- generated timeline table,
-- export button,
-- report/output links.
+- 源视频选择器/手动路径，
+- 输出目录选择器/手动路径，
+- 预制模式选择器，
+- 调参控件，
+- 开始分析按钮，
+- 进度面板，
+- 生成的时间线表格，
+- 导出按钮，
+- 报告/输出链接。
 
-Timeline rows should show:
+时间线行应展示：
 
-- original time range,
-- action,
-- speed,
-- reason,
-- estimated output duration,
-- optional include/exclude toggle for later manual adjustment.
+- 原始时间范围，
+- 动作，
+- 速度，
+- 原因，
+- 预计输出时长，
+- 后续手动调整用的可选包含/排除开关。
 
-## 10. Error Handling
+## 10. 错误处理
 
-- Missing OpenCV: show that edit compression is unavailable and explain how to install dependencies.
-- Missing FFmpeg/FFprobe: block jobs.
-- Unsupported source file: fail validation before processing.
-- Analysis timeout or corrupt frame: mark the affected section as low-confidence and continue when possible.
-- Export failure: keep the generated edit plan and show FFmpeg stderr excerpt.
-- Cancellation: stop queued analysis/export work and terminate active FFmpeg processes.
-- OCR requested but unavailable: fail fast with a clear message, or automatically disable OCR only if the user explicitly allows fallback.
+- 缺少 OpenCV：显示剪辑压缩不可用，并说明如何安装依赖。
+- 缺少 FFmpeg/FFprobe：阻止任务。
+- 不支持的源文件：处理前校验失败。
+- 分析超时或损坏帧：尽可能把受影响区段标记为低置信度并继续。
+- 导出失败：保留已生成的剪辑方案，并显示 FFmpeg stderr 摘要。
+- 取消任务：停止排队中的分析/导出工作，并终止活跃 FFmpeg 进程。
+- 请求 OCR 但不可用：快速失败并给出清晰信息；只有用户明确允许降级时，才能自动关闭 OCR。
 
-## 11. Testing Requirements
+## 11. 测试要求
 
-Tests should avoid large video fixtures. Most rule logic should run on synthetic feature sequences.
+测试应避免依赖大型视频样例。大部分规则逻辑应基于合成特征序列运行。
 
-Required coverage:
+必须覆盖：
 
-- Quick shrink rules classify static, low-motion, high-motion, and transition blocks.
-- Codex workflow rules preserve localized input-like changes.
-- Codex workflow rules accelerate continuous log-like motion.
-- Edit plan validation rejects invalid times, speeds, and overlapping items.
-- FFmpeg command builders use argument lists, not shell strings.
-- Export planning handles mixed speed segments.
-- API rejects missing input video.
-- API rejects OCR-enabled jobs when OCR dependencies are unavailable.
-- API exposes progress and generated plan paths.
-- Cancellation terminates active child processes.
+- 快速缩短规则能识别静止、低运动、高运动和转场区块。
+- Codex 工作流规则能保留类似局部输入的变化。
+- Codex 工作流规则能加速连续日志类运动。
+- 剪辑方案校验能拒绝无效时间、速度和重叠条目。
+- FFmpeg 命令构建器使用参数列表，而不是 shell 字符串。
+- 导出规划能处理混合速度片段。
+- API 拒绝缺失的输入视频。
+- API 在 OCR 依赖不可用时拒绝启用 OCR 的任务。
+- API 暴露进度和生成的方案路径。
+- 取消任务会终止活跃子进程。
 
-## 12. Future Enhancements
+## 12. 后续增强
 
-- Optional PaddleOCR analyzer for error keywords, test results, headings, and terminal commands.
-- Whisper/faster-whisper transcription for spoken tutorials.
-- Highlight detection mode for livestreams.
-- Knowledge slicing mode for courses and tutorials.
-- Event-triggered recorder that records high-fidelity video only during keyboard, mouse, window, or terminal activity.
-- Codex event-log integration if a stable local event source becomes available.
+- 可选 PaddleOCR 分析器，用于识别错误关键词、测试结果、标题和终端命令。
+- Whisper/faster-whisper 转写，用于有讲解声音的教程。
+- 面向直播的精彩片段识别模式。
+- 面向课程和教程的知识切片模式。
+- 事件触发录屏器：只有键盘、鼠标、窗口或终端活动时才高保真录制。
+- 如果未来有稳定的本地事件源，再集成 Codex 事件日志。
 
-## 13. Locked Decisions
+## 13. 已锁定决策
 
-- First implementation uses OpenCV-based visual analysis and does not require OCR.
-- OCR remains optional and disabled by default.
-- First implementation supports quick shrink and Codex workflow presets only.
-- All processing runs locally.
-- Every generated output must preserve a mapping back to original timestamps.
-- The generated edit plan must be inspectable and reusable before export.
+- 第一版使用基于 OpenCV 的视觉分析，不要求 OCR。
+- OCR 保持可选，并默认关闭。
+- 第一版只支持快速缩短和 Codex 工作流两个预制模式。
+- 所有处理都在本地运行。
+- 每个生成输出都必须保留到原始时间戳的映射。
+- 生成的剪辑方案必须在导出前可查看、可复用。
