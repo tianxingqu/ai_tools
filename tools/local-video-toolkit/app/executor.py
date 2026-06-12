@@ -122,10 +122,15 @@ def run_edit_job(
     source = Path(job["inputPath"])
     output_dir = Path(job["outputDir"])
 
+    def raise_if_cancelled() -> None:
+        if is_cancelled(store, job_id):
+            raise RuntimeError("Job cancelled")
+
     try:
         output_dir.mkdir(parents=True, exist_ok=True)
         update_job(store, job_id, status="running", stage="analyzing", progress=10, message="Analyzing recording")
         blocks = analyzer(source, float(job["analysisIntervalSeconds"]))
+        raise_if_cancelled()
         settings = EditRuleSettings(
             staticSpeed=float(job["staticSpeed"]),
             motionSpeed=float(job["motionSpeed"]),
@@ -133,18 +138,25 @@ def run_edit_job(
         )
         plan = build_edit_plan_from_blocks(str(source), str(job["preset"]), blocks, settings)
         plan_path = write_edit_plan(output_dir, plan)
+        raise_if_cancelled()
 
         update_job(store, job_id, stage="exporting", progress=60, message="Exporting compressed video")
         commands = plan_export_commands(source, plan, output_dir)
         prepare_export_workspace(output_dir, commands["segment_paths"], commands["concat_file"])
+        raise_if_cancelled()
         for command in commands["segments"]:
+            raise_if_cancelled()
             command_runner(command, job_id, registry)
+            raise_if_cancelled()
+        raise_if_cancelled()
         command_runner(commands["concat"], job_id, registry)
+        raise_if_cancelled()
 
         outputs = [
             {"kind": "edit_plan", "path": str(plan_path)},
             {"kind": "compressed_video", "path": str(commands["final_output"])},
         ]
+        raise_if_cancelled()
         update_job(
             store,
             job_id,
