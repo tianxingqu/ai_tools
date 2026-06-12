@@ -155,18 +155,19 @@ def create_app(job_store_path: Optional[Path] = None) -> FastAPI:
         job = store.get(job_id)
         if not job or not job_id.startswith("edit_job_"):
             raise HTTPException(status_code=404, detail="Edit job not found")
-        Thread(target=run_edit_job, args=(job, store, registry), daemon=True).start()
-        return store.upsert(
+        queued_job = store.upsert(
             {**job, "status": "queued", "stage": "queued", "progress": 0, "message": "Export queued"}
         )
+        Thread(target=run_edit_job, args=(queued_job, store, registry), daemon=True).start()
+        return queued_job
 
     @app.post("/api/edit-jobs/{job_id}/cancel")
     def cancel_edit_job(job_id: str) -> Dict[str, Any]:
-        registry.terminate(job_id)
-        job = store.cancel(job_id)
+        job = store.get(job_id)
         if not job or not job_id.startswith("edit_job_"):
             raise HTTPException(status_code=404, detail="Edit job not found")
-        return job
+        registry.terminate(job_id)
+        return store.cancel(job_id)
 
     @app.post("/api/files/pick")
     def pick_file() -> Dict[str, str]:

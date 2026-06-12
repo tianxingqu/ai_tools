@@ -3,6 +3,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+import app.main as main_module
+from app.job_store import JobStore
 from app.main import create_app
 from app.schemas import EditJobRequest, JobRequest, validate_edit_job_request, validate_job_request
 
@@ -234,3 +236,66 @@ def test_edit_job_not_found_returns_404(tmp_path):
     response = client.get("/api/edit-jobs/missing")
 
     assert response.status_code == 404
+
+
+def test_cancel_edit_job_rejects_ordinary_job_without_cancelling_it(tmp_path):
+    store_path = tmp_path / "jobs.json"
+    ordinary_job_id = "job_ordinary"
+    JobStore(store_path).upsert(
+        {
+            "id": ordinary_job_id,
+            "status": "running",
+            "createdAt": "2026-01-01T00:00:00+00:00",
+            "updatedAt": "2026-01-01T00:00:00+00:00",
+        }
+    )
+    client = TestClient(create_app(job_store_path=store_path))
+
+    response = client.post(f"/api/edit-jobs/{ordinary_job_id}/cancel")
+
+    assert response.status_code == 404
+    assert JobStore(store_path).get(ordinary_job_id)["status"] == "running"
+
+
+def test_export_edit_job_queues_cancelled_job_before_starting_worker(tmp_path, monkeypatch):
+    store_path = tmp_path / "jobs.json"
+    edit_job_id = "edit_job_cancelled"
+    JobStore(store_path).upsert(
+        {
+            "id": edit_job_id,
+            "status": "cancelled",
+            "createdAt": "2026-01-01T00:00:00+00:00",
+            "updatedAt": "2026-01-01T00:00:00+00:00",
+            "inputPath": str(tmp_path / "source.mp4"),
+            "outputDir": str(tmp_path / "out"),
+            "preset": "codex_workflow",
+            "analysisIntervalSeconds": 1,
+            "staticSpeed": 16,
+            "motionSpeed": 6,
+            "preserveContextSeconds": 3,
+            "enableOcr": False,
+            "stage": "cancelled",
+            "progress": 25,
+            "message": "Cancelled",
+        }
+    )
+    started_jobs = []
+
+    class RecordingThread:
+        def __init__(self, target, args, daemon):
+            self.args = args
+
+        def start(self):
+            started_jobs.append(self.args[0])
+
+    monkeypatch.setattr(main_module, "Thread", RecordingThread)
+    client = TestClient(create_app(job_store_path=store_path))
+
+    response = client.post(f"/api/edit-jobs/{edit_job_id}/export")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "queued"
+    assert response.json()["stage"] == "queued"
+    assert response.json()["progress"] == 0
+    assert response.json()["message"] == "Export queued"
+    assert started_jobs[0]["status"] == "queued"
