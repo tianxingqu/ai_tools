@@ -15,7 +15,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -93,6 +94,11 @@ h2 {
   grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
 }
 
+.stack {
+  display: grid;
+  gap: 18px;
+}
+
 .panel {
   background: #ffffff;
   border: 1px solid #d8e0e8;
@@ -129,7 +135,8 @@ label span {
 
 input[type="number"],
 input[type="text"],
-input:not([type]) {
+input:not([type]),
+select {
   border: 1px solid #cbd5df;
   border-radius: 6px;
   min-height: 42px;
@@ -147,6 +154,10 @@ input:focus {
   display: grid;
   gap: 14px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .checks {
@@ -283,6 +294,28 @@ input:focus {
   font-weight: 750;
   margin-bottom: 12px;
   text-align: right;
+}
+
+.install-btn {
+  background: #fdba74;
+  border: 1px solid #ea580c;
+  border-radius: 8px;
+  color: #7c2d12;
+  cursor: pointer;
+  font-size: 13px;
+  min-height: auto;
+  padding: 4px 12px;
+}
+
+.install-btn:hover {
+  background: #fb923c;
+}
+
+.install-btn:disabled {
+  background: #475569;
+  border-color: #475569;
+  color: #e2e8f0;
+  cursor: wait;
 }
 
 .empty {
