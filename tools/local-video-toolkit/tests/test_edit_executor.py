@@ -90,3 +90,47 @@ def test_run_edit_job_stops_export_when_cancelled_after_segment(tmp_path):
     saved = store.get("edit_job_cancelled")
     assert saved["status"] == "cancelled"
     assert not any("concat" in command for command in commands)
+
+
+def test_run_edit_job_preserves_pre_cancelled_job_without_execution(tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"fake video")
+    output_dir = tmp_path / "out"
+    store = JobStore(tmp_path / "jobs.json")
+    commands = []
+    job = store.upsert(
+        {
+            "id": "edit_job_pre_cancelled",
+            "status": "queued",
+            "inputPath": str(source),
+            "outputDir": str(output_dir),
+            "preset": "codex_workflow",
+            "analysisIntervalSeconds": 1,
+            "staticSpeed": 16,
+            "motionSpeed": 6,
+            "preserveContextSeconds": 3,
+            "enableOcr": False,
+        }
+    )
+    store.cancel("edit_job_pre_cancelled")
+
+    def analyzer(path, interval):
+        raise AssertionError("analyzer should not be called for a pre-cancelled job")
+
+    def command_runner(command, job_id, registry):
+        commands.append(command)
+        raise AssertionError("commands should not run for a pre-cancelled job")
+
+    run_edit_job(
+        job,
+        store,
+        ProcessRegistry(),
+        analyzer=analyzer,
+        command_runner=command_runner,
+    )
+
+    saved = store.get("edit_job_pre_cancelled")
+    assert saved["status"] == "cancelled"
+    assert saved["stage"] == "cancelled"
+    assert saved["message"] == "Cancelled"
+    assert commands == []

@@ -127,6 +127,10 @@ def run_edit_job(
             raise RuntimeError("Job cancelled")
 
     try:
+        if is_cancelled(store, job_id):
+            update_job(store, job_id, status="cancelled", stage="cancelled", message="Cancelled")
+            return
+
         output_dir.mkdir(parents=True, exist_ok=True)
         update_job(store, job_id, status="running", stage="analyzing", progress=10, message="Analyzing recording")
         blocks = analyzer(source, float(job["analysisIntervalSeconds"]))
