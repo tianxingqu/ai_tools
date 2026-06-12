@@ -97,6 +97,7 @@ def test_run_edit_job_preserves_pre_cancelled_job_without_execution(tmp_path):
     source.write_bytes(b"fake video")
     output_dir = tmp_path / "out"
     store = JobStore(tmp_path / "jobs.json")
+    analyzer_calls = []
     commands = []
     job = store.upsert(
         {
@@ -115,11 +116,11 @@ def test_run_edit_job_preserves_pre_cancelled_job_without_execution(tmp_path):
     store.cancel("edit_job_pre_cancelled")
 
     def analyzer(path, interval):
-        raise AssertionError("analyzer should not be called for a pre-cancelled job")
+        analyzer_calls.append((path, interval))
+        return []
 
     def command_runner(command, job_id, registry):
         commands.append(command)
-        raise AssertionError("commands should not run for a pre-cancelled job")
 
     run_edit_job(
         job,
@@ -133,4 +134,5 @@ def test_run_edit_job_preserves_pre_cancelled_job_without_execution(tmp_path):
     assert saved["status"] == "cancelled"
     assert saved["stage"] == "cancelled"
     assert saved["message"] == "Cancelled"
+    assert analyzer_calls == []
     assert commands == []
