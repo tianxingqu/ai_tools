@@ -1,0 +1,44 @@
+from app.executor import ProcessRegistry, run_edit_job
+from app.job_store import JobStore
+from app.video_analyzer import TimelineBlock
+
+
+def test_run_edit_job_writes_plan_and_reports(tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"fake video")
+    output_dir = tmp_path / "out"
+    store = JobStore(tmp_path / "jobs.json")
+    commands = []
+    job = store.upsert(
+        {
+            "id": "edit_job_test",
+            "status": "queued",
+            "inputPath": str(source),
+            "outputDir": str(output_dir),
+            "preset": "codex_workflow",
+            "analysisIntervalSeconds": 1,
+            "staticSpeed": 16,
+            "motionSpeed": 6,
+            "preserveContextSeconds": 3,
+            "enableOcr": False,
+        }
+    )
+
+    run_edit_job(
+        job,
+        store,
+        ProcessRegistry(),
+        analyzer=lambda path, interval: [TimelineBlock(start=0, end=10, kind="localized_input", confidence=0.8)],
+        command_runner=lambda command, job_id, registry: commands.append(command),
+    )
+
+    saved = store.get("edit_job_test")
+    assert saved["status"] == "completed"
+    assert saved["stage"] == "completed"
+    assert saved["progress"] == 100
+    assert (output_dir / "edit-plan.json").exists()
+    assert (output_dir / "edit-concat.txt").exists()
+    assert (output_dir / "edit-segments").exists()
+    assert any(output["kind"] == "edit_plan" for output in saved["outputs"])
+    assert any(output["kind"] == "compressed_video" for output in saved["outputs"])
+    assert commands[-1][0] == "ffmpeg"

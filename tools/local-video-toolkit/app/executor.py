@@ -6,6 +6,9 @@ from pathlib import Path
 from threading import Lock
 from typing import Any, Callable, Dict, List, Optional
 
+from app.edit_exporter import plan_export_commands, prepare_export_workspace
+from app.edit_plan import write_edit_plan
+from app.edit_rules import EditRuleSettings, build_edit_plan_from_blocks
 from app.ffmpeg_runner import (
     build_concat_command,
     build_extract_frames_command,
@@ -14,10 +17,12 @@ from app.ffmpeg_runner import (
 )
 from app.job_store import JobStore
 from app.reports import write_reports
+from app.video_analyzer import TimelineBlock, analyze_video_blocks
 
 
 CommandRunner = Callable[[List[str], str, "ProcessRegistry"], None]
 DurationProbe = Callable[[Path], float]
+EditAnalyzer = Callable[[Path, float], List[TimelineBlock]]
 
 
 class ProcessRegistry:
@@ -101,6 +106,59 @@ def progress_for(completed_units: int, total_units: int) -> int:
         return 0
     return min(99, int((completed_units / total_units) * 100))
 
+
+def default_edit_analyzer(source: Path, interval_seconds: float) -> List[TimelineBlock]:
+    return analyze_video_blocks(source, interval_seconds)
+
+
+def run_edit_job(
+    job: Dict[str, Any],
+    store: JobStore,
+    registry: ProcessRegistry,
+    analyzer: EditAnalyzer = default_edit_analyzer,
+    command_runner: CommandRunner = run_command,
+) -> None:
+    job_id = job["id"]
+    source = Path(job["inputPath"])
+    output_dir = Path(job["outputDir"])
+
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        update_job(store, job_id, status="running", stage="analyzing", progress=10, message="Analyzing recording")
+        blocks = analyzer(source, float(job["analysisIntervalSeconds"]))
+        settings = EditRuleSettings(
+            staticSpeed=float(job["staticSpeed"]),
+            motionSpeed=float(job["motionSpeed"]),
+            preserveContextSeconds=float(job["preserveContextSeconds"]),
+        )
+        plan = build_edit_plan_from_blocks(str(source), str(job["preset"]), blocks, settings)
+        plan_path = write_edit_plan(output_dir, plan)
+
+        update_job(store, job_id, stage="exporting", progress=60, message="Exporting compressed video")
+        commands = plan_export_commands(source, plan, output_dir)
+        prepare_export_workspace(output_dir, commands["segment_paths"], commands["concat_file"])
+        for command in commands["segments"]:
+            command_runner(command, job_id, registry)
+        command_runner(commands["concat"], job_id, registry)
+
+        outputs = [
+            {"kind": "edit_plan", "path": str(plan_path)},
+            {"kind": "compressed_video", "path": str(commands["final_output"])},
+        ]
+        update_job(
+            store,
+            job_id,
+            status="completed",
+            stage="completed",
+            progress=100,
+            message="Completed",
+            outputs=outputs,
+        )
+    except Exception as error:
+        if is_cancelled(store, job_id):
+            update_job(store, job_id, status="cancelled", stage="cancelled", message="Cancelled")
+        else:
+            update_job(store, job_id, status="failed", stage="failed", message=str(error))
 
 def run_video_job(
     job: Dict[str, Any],
