@@ -41,4 +41,10 @@ def test_run_edit_job_writes_plan_and_reports(tmp_path):
     assert (output_dir / "edit-segments").exists()
     assert any(output["kind"] == "edit_plan" for output in saved["outputs"])
     assert any(output["kind"] == "compressed_video" for output in saved["outputs"])
-    assert commands[-1][0] == "ffmpeg"
+    assert len(commands) == 2
+    concat_command = commands[-1]
+    assert concat_command[0] == "ffmpeg"
+    assert "-f" in concat_command
+    assert "concat" in concat_command
+    assert str(output_dir / "edit-concat.txt") in concat_command
+    assert concat_command[-1] == str(output_dir / "compressed.mp4")
