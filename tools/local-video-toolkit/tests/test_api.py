@@ -205,3 +205,32 @@ def test_validate_edit_job_accepts_valid_request(tmp_path):
 
     validate_edit_job_request(request, ocr_available=False, opencv_available=True)
     assert Path(request.outputDir).exists()
+
+
+def test_create_edit_job_rejects_invalid_payload(tmp_path):
+    client = TestClient(create_app(job_store_path=tmp_path / "jobs.json"))
+
+    response = client.post(
+        "/api/edit-jobs",
+        json={
+            "inputPath": str(tmp_path / "missing.mp4"),
+            "outputDir": str(tmp_path / "out"),
+            "preset": "quick_shrink",
+            "analysisIntervalSeconds": 1,
+            "staticSpeed": 16,
+            "motionSpeed": 6,
+            "preserveContextSeconds": 3,
+            "enableOcr": False,
+        },
+    )
+
+    assert response.status_code == 400
+    assert "Input file does not exist" in response.json()["detail"]
+
+
+def test_edit_job_not_found_returns_404(tmp_path):
+    client = TestClient(create_app(job_store_path=tmp_path / "jobs.json"))
+
+    response = client.get("/api/edit-jobs/missing")
+
+    assert response.status_code == 404

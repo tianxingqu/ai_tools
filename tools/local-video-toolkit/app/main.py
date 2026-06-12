@@ -10,9 +10,10 @@ from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.executor import ProcessRegistry, run_video_job
+from app.executor import ProcessRegistry, run_edit_job, run_video_job
 from app.job_store import JobStore
-from app.schemas import JobRequest, validate_job_request
+from app.schemas import EditJobRequest, JobRequest, validate_edit_job_request, validate_job_request
+from app.video_analyzer import is_opencv_available
 
 
 DEFAULT_STORE_PATH = Path(".local-video-toolkit") / "jobs.json"
@@ -44,9 +45,37 @@ def build_job(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def build_edit_job(payload: Dict[str, Any]) -> Dict[str, Any]:
+    now = utc_now()
+    return {
+        "id": f"edit_job_{uuid4().hex[:12]}",
+        "status": "queued",
+        "createdAt": now,
+        "updatedAt": now,
+        "inputPath": payload["inputPath"],
+        "outputDir": payload["outputDir"],
+        "preset": payload["preset"],
+        "analysisIntervalSeconds": payload["analysisIntervalSeconds"],
+        "staticSpeed": payload["staticSpeed"],
+        "motionSpeed": payload["motionSpeed"],
+        "preserveContextSeconds": payload["preserveContextSeconds"],
+        "enableOcr": bool(payload.get("enableOcr", False)),
+        "stage": "queued",
+        "progress": 0,
+        "message": "Edit job queued",
+    }
+
+
 def parse_job_request(payload: Dict[str, Any]) -> JobRequest:
     try:
         return JobRequest(**payload)
+    except TypeError as error:
+        raise ValueError(str(error)) from error
+
+
+def parse_edit_job_request(payload: Dict[str, Any]) -> EditJobRequest:
+    try:
+        return EditJobRequest(**payload)
     except TypeError as error:
         raise ValueError(str(error)) from error
 
@@ -96,6 +125,47 @@ def create_app(job_store_path: Optional[Path] = None) -> FastAPI:
         job = store.cancel(job_id)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
+        return job
+
+    @app.get("/api/edit-jobs/{job_id}")
+    def get_edit_job(job_id: str) -> Dict[str, Any]:
+        job = store.get(job_id)
+        if not job or not job_id.startswith("edit_job_"):
+            raise HTTPException(status_code=404, detail="Edit job not found")
+        return job
+
+    @app.post("/api/edit-jobs", status_code=202)
+    def create_edit_job(payload: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+        try:
+            request = parse_edit_job_request(payload)
+            validate_edit_job_request(
+                request,
+                ocr_available=False,
+                opencv_available=is_opencv_available(),
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
+        job = store.upsert(build_edit_job(payload))
+        Thread(target=run_edit_job, args=(job, store, registry), daemon=True).start()
+        return job
+
+    @app.post("/api/edit-jobs/{job_id}/export")
+    def export_edit_job(job_id: str) -> Dict[str, Any]:
+        job = store.get(job_id)
+        if not job or not job_id.startswith("edit_job_"):
+            raise HTTPException(status_code=404, detail="Edit job not found")
+        Thread(target=run_edit_job, args=(job, store, registry), daemon=True).start()
+        return store.upsert(
+            {**job, "status": "queued", "stage": "queued", "progress": 0, "message": "Export queued"}
+        )
+
+    @app.post("/api/edit-jobs/{job_id}/cancel")
+    def cancel_edit_job(job_id: str) -> Dict[str, Any]:
+        registry.terminate(job_id)
+        job = store.cancel(job_id)
+        if not job or not job_id.startswith("edit_job_"):
+            raise HTTPException(status_code=404, detail="Edit job not found")
         return job
 
     @app.post("/api/files/pick")
