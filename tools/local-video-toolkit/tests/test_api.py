@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -90,6 +91,48 @@ def test_health_endpoint_reports_status(tmp_path):
     assert response.status_code == 200
     assert "ffmpeg" in response.json()
     assert "ffprobe" in response.json()
+    assert "opencv" in response.json()
+
+
+def test_opencv_install_returns_already_installed_when_available(tmp_path, monkeypatch):
+    monkeypatch.setattr(main_module, "is_opencv_available", lambda: True)
+    calls = []
+    monkeypatch.setattr(main_module.subprocess, "run", lambda *args, **kwargs: calls.append(args))
+    client = TestClient(create_app(job_store_path=tmp_path / "jobs.json"))
+
+    response = client.post("/api/opencv/install")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "already_installed", "opencv": True}
+    assert calls == []
+
+
+def test_opencv_install_runs_pip_when_missing(tmp_path, monkeypatch):
+    availability = iter([False, True])
+    monkeypatch.setattr(main_module, "is_opencv_available", lambda: next(availability))
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    calls = []
+    envs = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        envs.append(kwargs.get("env", {}))
+        return SimpleNamespace(stdout="installed", stderr="")
+
+    monkeypatch.setattr(main_module.subprocess, "run", fake_run)
+    client = TestClient(create_app(job_store_path=tmp_path / "jobs.json"))
+
+    response = client.post("/api/opencv/install")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["opencv"] is True
+    assert calls[0][:4] == [main_module.sys.executable, "-m", "pip", "install"]
+    assert "opencv-python-headless>=4.9" in calls[0]
+    assert "--proxy=" in calls[0]
+    assert any(key.upper() == "PATH" for key in envs[0])
+    assert envs[0]["HTTPS_PROXY"] == ""
+    assert envs[0]["NO_PROXY"] == "*"
 
 
 def test_jobs_endpoint_lists_recent_jobs(tmp_path):

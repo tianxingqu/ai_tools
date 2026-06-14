@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { existsSync } from 'node:fs';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { spawn } from 'node:child_process';
+
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 
 import {
   parseToolRuntimeConfig,
@@ -54,11 +58,31 @@ export interface ToolInput {
   distributionConfig?: unknown;
 }
 
+export interface LocalToolLaunchResult {
+  status: 'starting';
+  url: string;
+  message: string;
+}
+
+export type LocalToolLauncher = (commandPath: string, workingDirectory: string) => void | Promise<void>;
+
+export const LOCAL_TOOL_LAUNCHER = 'LOCAL_TOOL_LAUNCHER';
+export const WORKSPACE_ROOT = 'WORKSPACE_ROOT';
+
 @Injectable()
 export class ToolsService {
   private tools: Tool[] = [];
 
-  constructor(private readonly categoriesService: CategoriesService) {}
+  constructor(
+    @Inject(CategoriesService)
+    private readonly categoriesService: CategoriesService,
+    @Optional()
+    @Inject(LOCAL_TOOL_LAUNCHER)
+    private readonly launchProcess: LocalToolLauncher = defaultLocalToolLauncher,
+    @Optional()
+    @Inject(WORKSPACE_ROOT)
+    private readonly workspaceRoot = process.cwd(),
+  ) {}
 
   listPublic() {
     return this.categoriesService.database
@@ -120,4 +144,63 @@ export class ToolsService {
       ...runtime,
     });
   }
+
+  async launch(slug: string): Promise<LocalToolLaunchResult> {
+    const tool = this.getEnabledInternalBySlug(slug);
+
+    if (!tool) {
+      throw new NotFoundException('Tool not found');
+    }
+
+    if (tool.executionMode === 'hosted') {
+      throw new BadRequestException('Tool is not configured for local launch');
+    }
+
+    const distribution = tool.distributionConfig;
+    if (distribution?.type !== 'local-package') {
+      throw new BadRequestException('Tool is not configured for local launch');
+    }
+
+    if (!distribution.startCommand || !distribution.expectedLocalUrl) {
+      throw new BadRequestException('Local launch requires startCommand and expectedLocalUrl');
+    }
+
+    const commandPath = resolve(this.workspaceRoot, distribution.startCommand);
+    const toolsRoot = resolve(this.workspaceRoot, 'tools');
+    const relativeCommandPath = relative(toolsRoot, commandPath);
+
+    if (relativeCommandPath.startsWith('..') || isAbsolute(relativeCommandPath)) {
+      throw new BadRequestException('Local launch command must stay inside tools');
+    }
+
+    if (!existsSync(commandPath)) {
+      throw new BadRequestException('Local launch command does not exist');
+    }
+
+    await this.launchProcess(commandPath, dirname(commandPath));
+
+    return {
+      status: 'starting',
+      url: distribution.expectedLocalUrl,
+      message: 'Local tool launch requested',
+    };
+  }
+}
+
+function defaultLocalToolLauncher(commandPath: string, workingDirectory: string) {
+  const child =
+    process.platform === 'win32'
+      ? spawn('cmd.exe', ['/c', 'start', '', commandPath], {
+          cwd: workingDirectory,
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+        })
+      : spawn(commandPath, [], {
+          cwd: workingDirectory,
+          detached: true,
+          stdio: 'ignore',
+        });
+
+  child.unref();
 }

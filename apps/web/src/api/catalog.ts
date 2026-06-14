@@ -31,6 +31,12 @@ export interface PublicTool {
   distributionConfig?: ToolDistributionConfig;
 }
 
+export interface LocalToolLaunchResult {
+  status: 'starting';
+  url: string;
+  message: string;
+}
+
 export async function fetchCategories() {
   return fetchJson<PublicCategory[]>('/categories');
 }
@@ -39,10 +45,21 @@ export async function fetchTools() {
   return fetchJson<PublicTool[]>('/tools');
 }
 
-async function fetchJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`);
+export async function launchTool(slug: string) {
+  return fetchJson<LocalToolLaunchResult>(`/tools/${slug}/launch`, { method: 'POST' });
+}
+
+async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
   if (!response.ok) {
-    throw new Error(`Catalog request failed: ${response.status}`);
+    let message = `Catalog request failed: ${response.status}`;
+    try {
+      const body = (await response.json()) as { message?: string };
+      message = body.message ?? message;
+    } catch {
+      // Keep the status-based fallback.
+    }
+    throw new Error(message);
   }
 
   return response.json() as Promise<T>;

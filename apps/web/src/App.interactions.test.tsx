@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,24 +44,31 @@ const tools = [
   },
 ];
 
-function mockCatalog() {
+function mockCatalog(launchResponse: Response = Response.json({ status: 'starting', url: 'http://127.0.0.1:7860', message: 'Local tool launch requested' })) {
+  const requests: Array<{ method: string; url: string }> = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      requests.push({ method: init?.method ?? 'GET', url });
       if (url.endsWith('/categories')) {
         return Response.json(categories);
       }
       if (url.endsWith('/tools')) {
         return Response.json(tools);
       }
+      if (url.endsWith('/tools/local-video-toolkit/launch') && init?.method === 'POST') {
+        return launchResponse;
+      }
       return new Response(null, { status: 404 });
     }),
   );
+  return requests;
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('App interactions', () => {
@@ -84,19 +91,32 @@ describe('App interactions', () => {
     expect(screen.getAllByRole('button', { name: '启动' })).not.toHaveLength(0);
   });
 
-  it('opens Local Video Toolkit as a hybrid local package detail', async () => {
+  it('starts Local Video Toolkit and opens the returned local URL', async () => {
     const user = userEvent.setup();
-    mockCatalog();
+    const requests = mockCatalog();
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<App />);
 
     const localVideoCard = await screen.findByTestId('tool-card');
     await user.click(within(localVideoCard).getByRole('button', { name: '启动' }));
+    await user.click(screen.getByRole('button', { name: '启动本地工具' }));
 
-    expect(screen.getByRole('heading', { name: '本地视频切割与抽帧工具' })).toBeInTheDocument();
-    expect(screen.getAllByText('本地运行')).not.toHaveLength(0);
-    expect(screen.getByText('tools/local-video-toolkit/start.bat')).toBeInTheDocument();
-    expect(screen.getByText('http://127.0.0.1:7860')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '运行工具' })).not.toBeInTheDocument();
+    await waitFor(() => expect(open).toHaveBeenCalledWith('http://127.0.0.1:7860', '_blank', 'noopener,noreferrer'));
+    expect(requests.some((request) => request.method === 'POST' && request.url.endsWith('/tools/local-video-toolkit/launch'))).toBe(true);
+    expect(screen.getByText('本地工具启动请求已发送。')).toBeInTheDocument();
+  });
+
+  it('shows local launch errors without hiding the manual link', async () => {
+    const user = userEvent.setup();
+    mockCatalog(new Response(JSON.stringify({ message: 'Local launch command does not exist' }), { status: 400 }));
+    render(<App />);
+
+    const localVideoCard = await screen.findByTestId('tool-card');
+    await user.click(within(localVideoCard).getByRole('button', { name: '启动' }));
+    await user.click(screen.getByRole('button', { name: '启动本地工具' }));
+
+    expect(await screen.findByText('Local launch command does not exist')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '打开本地工具' })).toHaveAttribute('href', 'http://127.0.0.1:7860');
   });
 
   it('opens the admin page from the New button', async () => {

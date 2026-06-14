@@ -14,3 +14,12 @@ playwright-report/
 test-results/
 tmp/
 apps/api/data/
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+tools/local-video-toolkit/.venv/
+tools/local-video-toolkit/.local-video-toolkit/
+tools/local-video-toolkit/ffmpeg/
+__pycache__/
+*.pyc

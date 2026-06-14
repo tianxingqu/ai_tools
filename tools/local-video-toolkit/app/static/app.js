@@ -73,21 +73,35 @@ function progressPercent(job) {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
+function dependencyLine(name, ready, installButtonId) {
+  const button = ready
+    ? ""
+    : `<button class="install-btn" id="${installButtonId}" style="margin-left:12px">一键安装</button>`;
+  return `<span class="dot ${ready ? "ok" : "warn"}"></span><span>${name} ${
+    ready ? "已就绪" : "未安装"
+  }</span>${button}`;
+}
+
 async function loadHealth() {
   try {
     const response = await fetch("/api/health");
     const health = await response.json();
-    const ready = health.ffmpeg && health.ffprobe;
-    healthEl.innerHTML = `<span class="dot ${ready ? "ok" : "warn"}"></span><span>${
-      ready ? "FFmpeg 已就绪" : "FFmpeg/FFprobe 未安装"
-    }</span>${
-      ready
-        ? ""
-        : '<button class="install-btn" id="installFfmpeg" style="margin-left:12px">一键安装</button>'
-    }`;
-    const installBtn = document.querySelector("#installFfmpeg");
-    if (installBtn) {
-      installBtn.addEventListener("click", installFfmpeg);
+    const ffmpegReady = health.ffmpeg && health.ffprobe;
+    const opencvReady = Boolean(health.opencv);
+
+    healthEl.innerHTML = [
+      dependencyLine("FFmpeg", ffmpegReady, "installFfmpeg"),
+      dependencyLine("OpenCV", opencvReady, "installOpenCv"),
+    ].join("");
+
+    const installFfmpegBtn = document.querySelector("#installFfmpeg");
+    if (installFfmpegBtn) {
+      installFfmpegBtn.addEventListener("click", installFfmpeg);
+    }
+
+    const installOpenCvBtn = document.querySelector("#installOpenCv");
+    if (installOpenCvBtn) {
+      installOpenCvBtn.addEventListener("click", installOpenCv);
     }
   } catch (error) {
     healthEl.innerHTML = '<span class="dot warn"></span><span>环境检查失败</span>';
@@ -98,7 +112,7 @@ async function installFfmpeg() {
   const btn = document.querySelector("#installFfmpeg");
   btn.disabled = true;
   btn.textContent = "安装中...";
-  setNotice("正在下载并安装 FFmpeg，请稍候...");
+  setNotice("正在下载并安装 FFmpeg，请稍等...");
   try {
     const response = await fetch("/api/ffmpeg/install", { method: "POST" });
     const result = await response.json();
@@ -112,6 +126,29 @@ async function installFfmpeg() {
     await loadHealth();
   } catch (error) {
     setNotice("安装失败，请检查本地服务和网络连接。", true);
+    btn.disabled = false;
+    btn.textContent = "重试安装";
+  }
+}
+
+async function installOpenCv() {
+  const btn = document.querySelector("#installOpenCv");
+  btn.disabled = true;
+  btn.textContent = "安装中...";
+  setNotice("正在安装 OpenCV，这一步可能需要一点时间...");
+  try {
+    const response = await fetch("/api/opencv/install", { method: "POST" });
+    const result = await response.json();
+    if (!response.ok) {
+      setNotice(result.detail || "OpenCV 安装失败", true);
+      btn.disabled = false;
+      btn.textContent = "重试安装";
+      return;
+    }
+    setNotice(result.status === "already_installed" ? "OpenCV 已安装" : "OpenCV 安装成功");
+    await loadHealth();
+  } catch (error) {
+    setNotice("OpenCV 安装失败，请检查本地服务和网络连接。", true);
     btn.disabled = false;
     btn.textContent = "重试安装";
   }

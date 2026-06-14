@@ -1,6 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 
 import { CategoriesService } from '../categories/categories.service';
@@ -16,11 +17,56 @@ describe('CatalogDatabase persistence', () => {
     const videoCategory = categories.listPublic().find((category) => category.slug === 'video');
     const localVideoTool = tools.getPublicBySlug('local-video-toolkit');
 
+    expect(videoCategory?.name).toBe('视频');
     expect(videoCategory?.icon).toBe('video');
     expect(localVideoTool?.name).toBe('本地视频切割与抽帧工具');
     expect(localVideoTool?.executionMode).toBe('hybrid');
     expect(localVideoTool?.distributionConfig?.startCommand).toBe('tools/local-video-toolkit/start.bat');
     expect(localVideoTool?.pluginConfig).toBeUndefined();
+  });
+
+  it('migrates a legacy hosted-only tools table before seeding local tools', () => {
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'ai-tools-lab-legacy-')), 'catalog.sqlite');
+    const legacyDatabase = new DatabaseSync(dbPath);
+    legacyDatabase.exec(`
+      CREATE TABLE categories (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        description TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        sortOrder INTEGER NOT NULL,
+        enabled INTEGER NOT NULL,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL
+      );
+
+      CREATE TABLE tools (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        description TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        categoryId TEXT NOT NULL,
+        tags TEXT NOT NULL,
+        featured INTEGER NOT NULL,
+        sortOrder INTEGER NOT NULL,
+        enabled INTEGER NOT NULL,
+        version TEXT NOT NULL,
+        reviewStatus TEXT NOT NULL,
+        publisherId TEXT,
+        pluginConfig TEXT NOT NULL,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        FOREIGN KEY(categoryId) REFERENCES categories(id)
+      );
+    `);
+    legacyDatabase.close();
+
+    const database = new CatalogDatabase(dbPath);
+    const tools = new ToolsService(new CategoriesService(database));
+
+    expect(tools.getPublicBySlug('local-video-toolkit')?.pluginConfig).toBeUndefined();
   });
 
   it('persists categories and tools across service instances', () => {

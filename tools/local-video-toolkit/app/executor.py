@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, List, Optional
 from app.edit_exporter import plan_export_commands, prepare_export_workspace
 from app.edit_plan import write_edit_plan
 from app.edit_rules import EditRuleSettings, build_edit_plan_from_blocks
+from app.ffmpeg_path import ffmpeg_path as resolve_ffmpeg, ffprobe_path as resolve_ffprobe
 from app.ffmpeg_runner import (
     build_concat_command,
     build_extract_frames_command,
@@ -55,6 +56,9 @@ def utc_now() -> str:
 
 
 def run_command(command: List[str], job_id: str, registry: ProcessRegistry) -> None:
+    if command[0] == "ffmpeg":
+        exe = resolve_ffmpeg() or "ffmpeg"
+        command = [exe] + command[1:]
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     registry.register(job_id, process)
     try:
@@ -68,8 +72,9 @@ def run_command(command: List[str], job_id: str, registry: ProcessRegistry) -> N
 
 
 def get_video_duration(source: Path) -> float:
+    ffprobe = resolve_ffprobe() or "ffprobe"
     command = [
-        "ffprobe",
+        ffprobe,
         "-v",
         "error",
         "-show_entries",
@@ -175,6 +180,7 @@ def run_edit_job(
             update_job(store, job_id, status="cancelled", stage="cancelled", message="Cancelled")
         else:
             update_job(store, job_id, status="failed", stage="failed", message=str(error))
+
 
 def run_video_job(
     job: Dict[str, Any],

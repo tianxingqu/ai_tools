@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { ExecutionMode, PublicToolPluginConfig, ToolDemoConfig, ToolDistributionConfig } from '@ai-tools/shared';
 
-import { fetchCategories, fetchTools, type PublicCategory, type PublicTool } from './api/catalog';
+import { fetchCategories, fetchTools, launchTool, type PublicCategory, type PublicTool } from './api/catalog';
 import { AdminPanel } from './features/admin/AdminPanel';
 import { ToolRunner } from './features/tool-runner/ToolRunner';
 
@@ -96,6 +96,9 @@ const copy = {
       requirements: '运行依赖',
       readmePath: '说明文档',
       openLocalTool: '打开本地工具',
+      startLocalTool: '启动本地工具',
+      launchingLocalTool: '正在启动本地工具...',
+      localLaunchSuccess: '本地工具启动请求已发送。',
       hostedDemoUnavailable: '平台演示暂未启用，真实视频处理请在本机运行。',
       selectPlaceholder: '请选择',
       requiredMessage: (label: string) => `${label}为必填项`,
@@ -170,6 +173,9 @@ const copy = {
       requirements: 'Requirements',
       readmePath: 'README',
       openLocalTool: 'Open local tool',
+      startLocalTool: 'Start local tool',
+      launchingLocalTool: 'Starting local tool...',
+      localLaunchSuccess: 'Local tool launch requested.',
       hostedDemoUnavailable: 'Hosted demo is not enabled yet. Run real video jobs locally.',
       selectPlaceholder: 'Select',
       requiredMessage: (label: string) => `${label} is required`,
@@ -475,6 +481,24 @@ function ToolLibraryView({
 function LocalToolDetail({ tool, copy: runnerCopy }: { tool: ToolCardData; copy: (typeof copy)[Language]['runner'] }) {
   const distribution = tool.distributionConfig;
   const requirements = distribution?.requirements ?? [];
+  const [launching, setLaunching] = useState(false);
+  const [launchMessage, setLaunchMessage] = useState('');
+  const [launchError, setLaunchError] = useState('');
+
+  async function startLocalTool() {
+    setLaunching(true);
+    setLaunchMessage('');
+    setLaunchError('');
+    try {
+      const result = await launchTool(tool.key);
+      setLaunchMessage(runnerCopy.localLaunchSuccess);
+      window.open(result.url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      setLaunchError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLaunching(false);
+    }
+  }
 
   return (
     <section className="runner-panel local-tool-panel">
@@ -517,10 +541,17 @@ function LocalToolDetail({ tool, copy: runnerCopy }: { tool: ToolCardData; copy:
             ) : null}
           </dl>
           {distribution?.expectedLocalUrl ? (
-            <a className="primary-button local-link" href={distribution.expectedLocalUrl} rel="noreferrer" target="_blank">
-              {runnerCopy.openLocalTool}
-            </a>
+            <div className="local-actions">
+              <button className="primary-button local-link" disabled={launching} onClick={startLocalTool} type="button">
+                {launching ? runnerCopy.launchingLocalTool : runnerCopy.startLocalTool}
+              </button>
+              <a className="secondary-button local-link" href={distribution.expectedLocalUrl} rel="noreferrer" target="_blank">
+                {runnerCopy.openLocalTool}
+              </a>
+            </div>
           ) : null}
+          {launchMessage ? <p className="local-launch-status">{launchMessage}</p> : null}
+          {launchError ? <p className="local-launch-error">{launchError}</p> : null}
         </section>
 
         <aside className="local-requirements">

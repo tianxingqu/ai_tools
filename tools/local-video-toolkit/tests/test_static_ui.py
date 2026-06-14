@@ -27,4 +27,7 @@ def test_static_app_javascript_is_valid():
     )
 
     assert completed.returncode == 0, completed.stderr
-    assert "/api/edit-jobs" in (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    javascript = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert "/api/edit-jobs" in javascript
+    assert "/api/opencv/install" in javascript
+    assert "installOpenCv" in javascript

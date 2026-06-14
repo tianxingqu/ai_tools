@@ -28,24 +28,56 @@ describe('AuthService', () => {
       }),
     ).rejects.toThrow('Invalid credentials');
   });
+
+  it('verifies a signed access token', async () => {
+    const service = new AuthService(new UsersService());
+    const login = await service.login({
+      email: 'admin@ai-tools.local',
+      password: 'admin123456',
+    });
+
+    expect(service.verifyAccessToken(login.accessToken)).toEqual({
+      id: 'admin-1',
+      email: 'admin@ai-tools.local',
+      displayName: 'AI Tools Admin',
+      role: 'admin',
+    });
+  });
 });
 
 describe('AdminGuard', () => {
   it('rejects requests without an authenticated user', () => {
-    const guard = new AdminGuard();
+    const guard = new AdminGuard(new AuthService(new UsersService()));
 
     expect(() => guard.requireAdmin()).toThrow('Authentication required');
   });
 
   it('rejects authenticated non-admin users', () => {
-    const guard = new AdminGuard();
+    const guard = new AdminGuard(new AuthService(new UsersService()));
 
     expect(() => guard.requireAdmin({ id: 'user-1', role: 'user' })).toThrow('Admin role required');
   });
 
   it('allows admin users', () => {
-    const guard = new AdminGuard();
+    const guard = new AdminGuard(new AuthService(new UsersService()));
 
     expect(guard.requireAdmin({ id: 'admin-1', role: 'admin' })).toBe(true);
+  });
+
+  it('allows requests with an admin bearer token', async () => {
+    const authService = new AuthService(new UsersService());
+    const guard = new AdminGuard(authService);
+    const login = await authService.login({
+      email: 'admin@ai-tools.local',
+      password: 'admin123456',
+    });
+
+    expect(
+      guard.canActivate({
+        switchToHttp: () => ({
+          getRequest: () => ({ headers: { authorization: `Bearer ${login.accessToken}` } }),
+        }),
+      } as never),
+    ).toBe(true);
   });
 });

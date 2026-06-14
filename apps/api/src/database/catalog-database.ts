@@ -7,6 +7,45 @@ import { parseToolRuntimeConfig } from '@ai-tools/shared';
 import type { Category, CategoryInput } from '../categories/categories.service';
 import type { Tool, ToolInput } from '../tools/tools.service';
 
+const createCategoriesTableSql = `
+  CREATE TABLE IF NOT EXISTS categories (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    sortOrder INTEGER NOT NULL,
+    enabled INTEGER NOT NULL,
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  );
+`;
+
+const createToolsTableSql = `
+  CREATE TABLE IF NOT EXISTS tools (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    categoryId TEXT NOT NULL,
+    tags TEXT NOT NULL,
+    featured INTEGER NOT NULL,
+    sortOrder INTEGER NOT NULL,
+    enabled INTEGER NOT NULL,
+    version TEXT NOT NULL,
+    reviewStatus TEXT NOT NULL,
+    publisherId TEXT,
+    executionMode TEXT NOT NULL DEFAULT 'hosted',
+    pluginConfig TEXT,
+    demoConfig TEXT,
+    distributionConfig TEXT,
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL,
+    FOREIGN KEY(categoryId) REFERENCES categories(id)
+  );
+`;
+
 export interface CatalogDatabaseOptions {
   seed?: boolean;
 }
@@ -20,42 +59,7 @@ export class CatalogDatabase {
     }
 
     this.database = new DatabaseSync(path);
-    this.database.exec(`
-      CREATE TABLE IF NOT EXISTS categories (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        slug TEXT NOT NULL UNIQUE,
-        description TEXT NOT NULL,
-        icon TEXT NOT NULL,
-        sortOrder INTEGER NOT NULL,
-        enabled INTEGER NOT NULL,
-        createdAt TEXT NOT NULL,
-        updatedAt TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS tools (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        slug TEXT NOT NULL UNIQUE,
-        description TEXT NOT NULL,
-        icon TEXT NOT NULL,
-        categoryId TEXT NOT NULL,
-        tags TEXT NOT NULL,
-        featured INTEGER NOT NULL,
-        sortOrder INTEGER NOT NULL,
-        enabled INTEGER NOT NULL,
-        version TEXT NOT NULL,
-        reviewStatus TEXT NOT NULL,
-        publisherId TEXT,
-        executionMode TEXT NOT NULL DEFAULT 'hosted',
-        pluginConfig TEXT,
-        demoConfig TEXT,
-        distributionConfig TEXT,
-        createdAt TEXT NOT NULL,
-        updatedAt TEXT NOT NULL,
-        FOREIGN KEY(categoryId) REFERENCES categories(id)
-      );
-    `);
+    this.database.exec(`${createCategoriesTableSql}${createToolsTableSql}`);
     this.ensureToolRuntimeColumns();
     if (options.seed !== false) {
       this.seedDefaultCatalog();
@@ -75,6 +79,31 @@ export class CatalogDatabase {
     if (!columnNames.has('distributionConfig')) {
       this.database.exec('ALTER TABLE tools ADD COLUMN distributionConfig TEXT');
     }
+
+    this.ensurePluginConfigCanBeNull();
+  }
+
+  private ensurePluginConfigCanBeNull() {
+    const columns = this.database.prepare('PRAGMA table_info(tools)').all() as Array<{ name: string; notnull: number }>;
+    const pluginConfigColumn = columns.find((column) => column.name === 'pluginConfig');
+
+    if (!pluginConfigColumn?.notnull) {
+      return;
+    }
+
+    this.database.exec(`
+      ALTER TABLE tools RENAME TO tools_legacy_plugin_config;
+      ${createToolsTableSql}
+      INSERT INTO tools (
+        id, name, slug, description, icon, categoryId, tags, featured, sortOrder, enabled,
+        version, reviewStatus, publisherId, executionMode, pluginConfig, demoConfig, distributionConfig, createdAt, updatedAt
+      )
+      SELECT
+        id, name, slug, description, icon, categoryId, tags, featured, sortOrder, enabled,
+        version, reviewStatus, publisherId, executionMode, pluginConfig, demoConfig, distributionConfig, createdAt, updatedAt
+      FROM tools_legacy_plugin_config;
+      DROP TABLE tools_legacy_plugin_config;
+    `);
   }
 
   private seedDefaultCatalog() {

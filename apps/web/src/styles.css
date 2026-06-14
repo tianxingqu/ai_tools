@@ -202,6 +202,19 @@ button {
   text-decoration: none;
 }
 
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid rgba(96, 153, 208, 0.32);
+  border-radius: 8px;
+  color: #d9e8ff;
+  background: rgba(255, 255, 255, 0.04);
+  text-decoration: none;
+}
+
 .content-grid,
 .utility-view,
 .runner-panel,
@@ -486,13 +499,64 @@ button {
 .runner-field textarea,
 .runner-field select,
 .admin-login input,
-.admin-card input {
+.admin-card input,
+.admin-card select {
   min-height: 42px;
   border: 1px solid rgba(96, 153, 208, 0.32);
   border-radius: 8px;
   color: #e7edf7;
   background: rgba(2, 8, 14, 0.55);
   padding: 10px 12px;
+}
+
+.admin-card option {
+  color: #071018;
+}
+
+.admin-check {
+  display: flex !important;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-check input {
+  min-height: auto;
+  width: 16px;
+  height: 16px;
+}
+
+.admin-subgrid {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.admin-status {
+  color: #78caff;
+}
+
+.admin-error {
+  color: #ff8f8f;
+}
+
+.admin-lists {
+  margin-top: 18px;
+}
+
+.admin-table {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-table-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(120px, 0.8fr) 90px minmax(100px, 0.7fr) 90px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid rgba(111, 155, 199, 0.14);
+  color: #c8d5e4;
 }
 
 .runner-field textarea {
@@ -549,6 +613,20 @@ button {
 .local-setup dd {
   margin: 0 0 8px;
   overflow-wrap: anywhere;
+}
+
+.local-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.local-launch-status {
+  color: #7cf2c4;
+}
+
+.local-launch-error {
+  color: #ff8f8f;
 }
 
 .local-requirements ul {

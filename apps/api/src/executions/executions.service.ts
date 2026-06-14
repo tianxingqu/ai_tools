@@ -36,6 +36,7 @@ export class ExecutionsService {
   private nextId = 1;
 
   constructor(
+    @Inject(ToolsService)
     private readonly toolsService: ToolsService,
     @Optional()
     @Inject(FETCH_CLIENT)

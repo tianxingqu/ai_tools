@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 
+import { AdminGuard } from '../auth/admin.guard';
 import { ExecutionsService } from './executions.service';
 
 @Controller()
@@ -12,6 +13,7 @@ export class ExecutionsController {
   }
 
   @Get('admin/executions')
+  @UseGuards(AdminGuard)
   listLogs() {
     return this.executionsService.listLogs();
   }
